@@ -1,64 +1,101 @@
-# fnOS Hermes
+# fnOS Hermes（hermes-webui）
 
-把 [Nous Research 的 Hermes Agent](https://github.com/NousResearch/hermes-agent) 打包成**飞牛 fnOS 可安装的 .fpk**：内置官方源码、跟随上游版本、可在应用中心一键安装。
+把 [Nous Research 的 Hermes Agent](https://github.com/NousResearch/hermes-agent) 打包成**飞牛 fnOS 可安装的 `.fpk`**：内核源码随包内置、自带 CPython 运行时、安装时现场建 venv，应用中心一键安装/升级。
 
-打包骨架源自 [veenyi/fnos-hermes-agent](https://github.com/veenyi/fnos-hermes-agent)（→ [iranee/fnos-hermes-agent](https://github.com/iranee/fnos-hermes-agent)），本仓库做了**应用身份隔离**改造，可与官方社区包并存运行。详见 [ATTRIBUTION.md](ATTRIBUTION.md)。
+当前版本：**`hermes-webui_v0.23.5-4.fpk`**（内核 **v0.23.5**，2026-11-30）。
+
+面板为 MIT 许可的 Hermes Web UI（Copyright (c) 2025 Hermes Web UI Contributors）；生命周期脚本、supervisor、反代为本仓库自写。来源与许可详见 [ATTRIBUTION.md](ATTRIBUTION.md)。
 
 ## 目录
 
 - [1. 这是什么](#1-这是什么)
-  - [1.1 与社区包的关系](#11-与社区包的关系)
+  - [1.1 与其它 Hermes 包的关系](#11-与其它-hermes-包的关系)
+  - [1.2 版本轨迹](#12-版本轨迹)
 - [2. 安装](#2-安装)
   - [2.1 安装步骤](#21-安装步骤)
   - [2.2 首次启动](#22-首次启动)
+  - [2.3 升级与回滚](#23-升级与回滚)
 - [3. 构建](#3-构建)
-  - [3.1 环境前提](#31-环境前提)
+  - [3.1 两代形态](#31-两代形态)
   - [3.2 四条命令](#32-四条命令)
-  - [3.3 流水线六步](#33-流水线六步)
-  - [3.4 缓存策略与「真·从零构建」](#34-缓存策略与真从零构建)
+  - [3.3 流水线七步](#33-流水线七步)
+  - [3.4 缓存与从零构建](#34-缓存与从零构建)
 - [4. 验证](#4-验证)
-  - [4.1 出厂自检：37 项](#41-出厂自检37-项)
-  - [4.2 升版本判卷](#42-升版本判卷)
+  - [4.1 两条装包演练](#41-两条装包演练)
+  - [4.2 沙箱起服务](#42-沙箱起服务)
+  - [4.3 升版本审计](#43-升版本审计)
 - [5. 发布](#5-发布)
-  - [5.1 三条铁律](#51-三条铁律)
-  - [5.2 发版验收清单](#52-发版验收清单)
 - [6. 踩坑速查](#6-踩坑速查)
-  - [6.1 构建](#61-构建) ｜ [6.2 打包](#62-打包) ｜ [6.3 安装](#63-安装) ｜ [6.4 发布与交付](#64-发布与交付)
+  - [6.1 构建](#61-构建) ｜ [6.2 安装](#62-安装) ｜ [6.3 运行](#63-运行) ｜ [6.4 发布](#64-发布)
 - [7. 仓库导览](#7-仓库导览)
-  - [7.1 目录结构](#71-目录结构)
-  - [7.2 CI：可选路径](#72-ci可选路径)
 - [8. 致谢与许可](#8-致谢与许可)
 
 ---
 
 ## 1. 这是什么
 
-一个**跟随上游**的打包仓库：每次官方发新版，改三行版本坐标、跑两条命令，就能产出一个可在飞牛应用中心安装/升级的 `.fpk`。内核源码与前端产物随包内置，因此已装实例不会因上游发新版而失效，「检查更新」走本仓库的 Release 通道。
+一个**跟随上游内核版本**的打包工程：每个版本把官方 Hermes Agent 的指定 tag 打进包内，外面套一层自写外壳。
 
-### 1.1 与社区包的关系
+- **面板**：`app/webui`——独立 Web UI，聊天经网关 API（不依赖官方 Dashboard）
+- **进程管理**：`app/tools/supervisor.py`——gateway → webui → proxy 顺序拉起，崩溃退避重启，`/health` 防卡死探针
+- **入口**：包内反代 `app/tools/proxy.py`，对外只开 **8671**
+- **运行时**：随包 CPython 3.14.7（`app/python-runtime/*.tar.gz`），安装时建 venv
 
-| | 社区包 `hermes-agent` | 本包 `fnos-hermes` |
+| 端口 | 用途 | 绑定 |
 |---|---|---|
-| 显示名 / 应用名 | Hermes Agent / `hermes-agent` | fnOS Hermes / `fnos-hermes` |
-| 控制台 / Gateway / Dashboard | 8650 / 8742 / 9219 | **8660 / 8743 / 9220** |
-| 运行用户、数据目录 | `hermes-agent`、`/vol1/@apphome/hermes-agent/data` | `fnos-hermes`、`/vol1/@apphome/fnos-hermes/data` |
-| 进程清理范围 | — | `fnos-hermes/.+(gateway\|dashboard)`（**路径限定，不会误杀其他实例**） |
+| 8643 | 网关 API（OpenAI 兼容 + 平台适配器） | 127.0.0.1 |
+| 8788 | 面板（hermes-webui） | 127.0.0.1 |
+| 8671 | 对外反代（面板 + API） | 0.0.0.0 |
 
-两包独立端口、独立用户、独立数据目录，互不干扰，可同时运行。
+数据目录 `/vol1/@apphome/hermes-webui/data`，卸载保留；面板密码在 `data/.webui-password`。
+
+### 1.1 与其它 Hermes 包的关系
+
+| | 社区包 `hermes-agent` | 本包 `hermes-webui` |
+|---|---|---|
+| 显示名 | Hermes Agent | Hermes Agent |
+| appname | `hermes-agent` | **`hermes-webui`** |
+| 端口 | 8650 / 8742 / 9219 | **8671（对外）/ 8643 / 8788（回环）** |
+| 运行用户 | `hermes-agent` | `hermes-webui` |
+| 数据目录 | `/vol1/@apphome/hermes-agent/data` | `/vol1/@apphome/hermes-webui/data` |
+
+两包身份、端口、用户、数据目录全隔离，可同时安装运行；本仓库所有进程清理都按实例路径限定，不会误杀另一个实例。
+
+### 1.2 版本轨迹
+
+| 包版本 | 内核 | 形态 |
+|---|---|---|
+| 0.21.3-x | v0.21.3 | node 外壳（monitor.js + 8660/9220） |
+| 0.22.0-x | v0.22.0 | node 外壳，包内预置 node/npm 与 CPython 3.14 |
+| 0.22.5-42 | v0.22.5 | **纯 Python 外壳**（webui + supervisor + 反代 8671） |
+| 0.23.5-4 | v0.23.5 | 同上，内核升级；安装/升级回调重写 |
+
+> 已废弃：0.23.5-1/-2/-3（升级路径缺陷），Release 页已标注。
 
 ## 2. 安装
 
 ### 2.1 安装步骤
 
-1. 到 [Releases](../../releases) 下载 `fnos-hermes_v<版本>.fpk`
-2. 应用中心 → 手动安装 → 选择该 fpk（会自动装依赖 `nodejs_v24`）
-3. 等待首次安装完成：在线执行 `uv venv` + `uv pip install -e "hermes-src[all]"`，需几分钟、约 750MB~1.5GB 磁盘
+1. 到 [Releases](../../releases) 下载 `hermes-webui_v<版本>.fpk`
+2. 应用中心 → 本地安装 → 选择该 fpk
+3. 等待 2–4 分钟：解包 → 建 venv → 装依赖（阿里云源优先，失败回落官方 PyPI）→ 冒烟测试
+4. 安装完成后应用自动启动；飞书/微信在启动瞬间短暂断线后自动重连
+
+> 若提示「请先卸载应用中心版本的 XX 后再操作手动安装」，真实含义是「已装同版本或更高版本」——看 `/var/apps/<appname>/manifest` 的 `version` 即可，**不要卸载**（详见 [6.2](#62-安装)）。
+
+日志：安装回调 `/vol1/@appdata/hermes-webui/info.log`；安装器 `/var/log/apps/hermes-webui.log`。
 
 ### 2.2 首次启动
 
-打开「fnOS Hermes」控制台，配置模型 API Key 即可开始使用。控制台、Gateway、Dashboard 三个端口见 [1.1](#11-与社区包的关系)。
+浏览器打开 `http://<NAS-IP>:8671`（或经飞牛 App 图标进入，走包内反代）。面板密码在 `data/.webui-password`（首装生成）。
 
-> 若提示「请先卸载应用中心版本的 XX 后再操作手动安装」，先看 `/var/apps/<appname>/manifest` 里的 `version` —— 该提示的真实含义是「已装同版本或更高版本」，并非真的要卸载（详见 [6.3](#63-安装)）。
+模型、渠道、记忆均在面板内配置；配置文件 `data/config.yaml`。
+
+### 2.3 升级与回滚
+
+- **升级**：直接安装新版本 fpk，数据保留；跨大版本后建议跑一次 `hermes config migrate`
+- **回滚**：装回上一版 fpk 即可，数据目录不动
+- **注意**：外壳代码随包走，回滚等于回滚外壳（例如 0.23.5-4 → 0.22.5-42 会失去较新的 supervisor 补丁）
 
 ## 3. 构建
 
@@ -66,21 +103,21 @@
 
 | 形态 | 构建脚本 | 前置 | 说明 |
 |---|---|---|---|
-| **纯 Python 外壳（0.22.5-3x 起，现役）** | `tools/build-pyshell.sh` | 只要 fnpack + 源码 tarball + uv | 面板是 `app/webui`（hermes-webui），不预构建官方前端 |
-| node 外壳（≤0.22.0-4，历史） | `tools/build-local.sh` | Node 24 + 兼容 npm + 前端预构建 | 仅作历史参照，产物形态已停用 |
+| **纯 Python 外壳（现役）** | `tools/build-pyshell.sh` | 只要 fnpack + 源码 tarball + uv | 面板是 `app/webui`，不预构建官方前端，**不需要 node/npm** |
+| node 外壳（≤0.22.0-4，历史） | `tools/build-local.sh` | Node 24 + 兼容 npm + 前端预构建 | 仅作历史参照 |
 
-### 3.2 四条命令（现役形态）
+### 3.2 四条命令
 
 ```bash
 git clone https://github.com/howecheung/fnos-hermes.git && cd fnos-hermes
 
-vim config/bootstrap/hermes-version.env   # HERMES_TAG / HERMES_VERSION / PKG_VERSION
-bash tools/build-pyshell.sh               # 一条命令到底：解源码→瘦身→写版本戳→装 uv→fnpack
-bash tools/dryrun-install.sh dist/<fpk>   # 假 TRIM 环境完整跑 install_callback（建 venv→装依赖→冒烟）
-bash tools/publish-release.sh             # 幂等发 GitHub Release
+vim config/bootstrap/hermes-version.env    # PKG_VERSION / HERMES_TAG / HERMES_VERSION
+bash tools/build-pyshell.sh                # 解源码 → 瘦身 → 写版本戳 → 拷 uv → fnpack
+bash tools/dryrun-install.sh dist/<fpk>    # 全新安装演练（假 TRIM 环境，完整建 venv）
+bash tools/dryrun-upgrade.sh dist/<fpk>    # 升级演练（模拟已有旧 venv）
 ```
 
-产物 `dist/hermes-webui_v<版本>.fpk`（约 105MB）。
+产物 `dist/hermes-webui_v<版本>.fpk`（约 105MB）。发布见 [5](#5-发布)。
 
 ### 3.3 流水线七步
 
@@ -90,48 +127,62 @@ bash tools/publish-release.sh             # 幂等发 GitHub Release
 | 2 | 解源码并瘦身 | 去掉 `tests tests-js evals website web ui-tui docker nix docs apps contributors uv.lock pnpm-*`，清 `__pycache__`/`node_modules` |
 | 3 | 写版本戳 | `pyproject.toml` version ← `HERMES_VERSION`；`install-stamp.json`（commit 由 `git ls-remote` 取 tag 指纹，不吃 API 限流） |
 | 4 | 装 uv 与坐标 | `app/bin/uv` 从安装树拷入（不入库）；manifest 版本/描述按坐标改写 |
-| 5 | fnpack 打包 | `fnpack build` 出包，`app.tgz` 的 MD5 由 fnpack 写回 manifest `checksum` |
-| 6 | 结构复核 | 清单落到文件再 `grep -qx`（**禁止 `tar | grep -q`**：grep 提前退出触发 SIGPIPE，配合 pipefail 会误判缺失） |
-| 7 | 装包演练 | `tools/dryrun-install.sh` 用假 `TRIM_*` 跑完整安装，不碰现网 |
+| 5 | fnpack 打包 | `fnpack build` 出包，`app.tgz` 的 MD5 由 fnpack 写回 manifest 的 `checksum` |
+| 6 | 结构复核 | 清单先落文件再 `grep -qx`（**禁止 `tar \| grep -q`**：grep 提前退出触发 SIGPIPE，配合 pipefail 会误判缺失） |
+| 7 | 交付 | 产物落 `dist/`，发布后同步到共享目录留档 |
 
 ### 3.4 缓存与「从零构建」
 
 | 缓存 | 用途 |
 |---|---|
-| `tools/.cache/hermes-src-<tag>.tgz`（94MB） | 免重复下载官方源码 |
-| `dist/` | 产物落点，不入库 |
+| `tools/.cache/hermes-src-<tag>.tgz`（约 94MB） | 免重复下载官方源码 |
+| `app/bin/uv`（49MB，不入库） | 首次构建从已装实例拷入 |
+| 系统 `fnpack` 或 `tools/.cache/fnpack` | 打包工具 |
 
-缓存只加速，不作为正确性依赖；删 `tools/.cache` 后重跑 `tools/build-pyshell.sh` 应能完整重建。
+缓存只加速，不作为正确性依赖：清空 `tools/.cache` 后重跑 `tools/build-pyshell.sh` 应能完整重建。
 
 ## 4. 验证
 
-### 4.1 出厂自检：37 项
+### 4.1 两条装包演练
 
-`tools/verify-fpk.py` 只读、不动运行中的进程，退出码 0 = 可发版。覆盖：manifest 与版本坐标一致、执行位、app.tgz MD5、图标尺寸、身份隔离（端口 / 用户 / socket / data-share / 软链 / 无重复前缀），以及 —— 把包内所有 `pkill/pgrep` 模式对机器上**正在跑的进程**实跑，断言主实例 PID 不在命中结果里。
+`tools/dryrun-install.sh` 与 `tools/dryrun-upgrade.sh` 用假 `TRIM_APPDEST / TRIM_PKGHOME / TRIM_PKGVAR` 解包并跑真实回调，不碰现网。判据：
 
-### 4.2 升版本判卷
+- 日志出现 `smoke test ok: Hermes Agent v<版本>`
+- venv 内 `hermes --version` 正确；`pillow==13.0.0`、`lark-oapi`、`aiohttp` 齐全
+- 升级演练必须同时看到 `repaired venv entry points`
 
-- `tools/check-upstream-compat.sh`（6 节，1 秒）：① CLI 入口名 ② 子命令 `gateway`/`dashboard` ③ 前端产物路径与 TUI bundle ④ 包名与运行前提（Python / Node / npm engines）⑤ 数据面 `config.yaml`/`sessions`/`state.db` ⑥ 结构指纹基线
-- `tools/upstream-fingerprint.py`：标量项变值 = FAIL；列表项少一项 = FAIL、多一项 = INFO（纯增量不用改外壳）
-- **判据**：上游动*功能*（模型目录、prompt、工具、修 bug）不用管；动*接口与布局*（CLI 入口与子命令、目录与产物路径、包名、数据面、运行前提）才要改外壳
-- 真机装包跑通后 `python3 tools/upstream-fingerprint.py --update` 推进基线
+**两条都要跑**：fnOS 升级会依次执行 `install_callback` 与 `upgrade_callback`（两份独立实现），只测一条会漏掉另一条的问题。
+
+### 4.2 沙箱起服务
+
+用隔离 `HERMES_HOME` 起一份网关（关闭平台适配器），验证 `/health` 200、`/v1/chat/completions` 能回话、面板能登录并列出会话。这一步能提前暴露依赖缺失——例如缺 `aiohttp` 时 api_server 会静默不启用。
+
+### 4.3 升版本审计
+
+升内核前先做接口审计，而不是直接打包：
+
+- 外壳依赖的 CLI 契约：`python -m hermes_cli.main gateway run --replace`、`API_SERVER_PORT/KEY`、`/health`·`/v1/runs`
+- 面板 `app/webui` 引用的内核模块是否仍存在（逐个 import 路径核对）
+- `pyproject.toml` 的 `requires-python` 与 `python_version >= '3.14'` 标记数
+- `[tool.uv]` 的 `override-dependencies` 与 `exclude-newer`（影响安装期解析，见 [6.2](#62-安装)）
+- 上游补丁是否已自带：我们修过的文件在新 tag 里做字节级对比，已修则补丁脚本可退役
 
 ## 5. 发布
 
-### 5.1 三条铁律
+```bash
+git push                                    # 先让 commit 到远端
+# 建 Release（tag = PKG_VERSION，target_commitish = 该 commit）
+# 上传资产到 Release API 返回的 upload_url
+curl -sIL <browser_download_url> | grep -i content-length   # 与本地字节数逐位比对
+```
 
-`tools/publish-release.sh` 幂等发版（同名 Release 复用、同名资产先删再传）。三条必须遵守：
+三条铁律：
 
-1. 资产必须 POST 到 Release API 返回的 **`upload_url`**（`uploads.github.com`）—— 打 `api.github.com/.../assets` 会 404，且 61MB 传完才报错
-2. 上传加 `--http1.1`：走代理 HTTP/2 易 `curl: (92) PROTOCOL_ERROR`
-3. **必须校验 HTTP 201 + `jq -e '.browser_download_url'`**：否则空对象也让 `jq` 退出 0，会误报「上传完成: null」
+1. 资产必须 POST 到 Release API 返回的 **`upload_url`**（`uploads.github.com`）——打到 `api.github.com/.../assets` 会 404，且大文件传完才报错
+2. 加 `--http1.1`：走代理 HTTP/2 易 `curl: (92) PROTOCOL_ERROR`
+3. 必须校验 **HTTP 201 + `state=uploaded` + 回读 `Content-Length`**：curl 无 `-f` 时错误 JSON 也能让工具退出 0，会误报「上传完成」
 
-### 5.2 发版验收清单
-
-1. `python3 tools/verify-fpk.py` → 37 项全绿（构建末尾已自动跑）
-2. `bash tools/check-upstream-compat.sh` → 退出码 0（仅升版本时）
-3. Release 资产上传成功（HTTP 201 + 下载链接可访问）
-4. 真机装包：`/var/apps/fnos-hermes/manifest` 版本正确、`ss -tlnp` 见 8660/8743/9220、**主实例 `hermes-agent` 不受影响**
+`tools/publish-release.sh` 封装了上述流程（幂等：同名 Release 复用、同名资产先删再传）。
 
 ## 6. 踩坑速查
 
@@ -139,66 +190,61 @@ bash tools/publish-release.sh             # 幂等发 GitHub Release
 
 | 坑 | 解法 |
 |---|---|
-| 上游 `engines.npm` 是**排除区间**（`<11.10.0 \|\| >=11.17.0`），npm 对 root 项目硬失败 → `EBADENGINE` | 仓库外临时装受支持的 npm，把其 `node_modules/.bin` 前置 `PATH`（装进仓库内会被同一道门拦） |
-| 官方自 v0.20.0 停发 PyPI wheel | 源码内置 + `uv pip install -e "hermes-src[all,voice]"` |
-| 上游 gitignore 了前端产物 | 打包前现场构建；参照仓库的 CI 就缺这一步 |
-| 下载通道速度差异极大 | 每次测速再选（实测：codeload 200KB/s、npmjs 180KB/s、git clone 55KB/s、npmmirror 347B/s 不可用） |
+| 上游 0.23 起根 `package.json` 迁 pnpm、拒绝 npm、要求 node≥26 | 只影响 node 外壳形态；纯 Python 外壳不读它 |
+| 上游 gitignore 了官方前端产物 | 本形态不需要官方前端（面板是 `app/webui`），别为它引入 node 工具链 |
+| `tar -tzf … \| grep -q` 在 `pipefail` 下误判 | 先落清单文件再 `grep -qx` |
+| 重叠 sed 造出双重前缀 | 改完与上游原文全树 diff + `grep -rnE 'fnos-fnos\|hermes-hermes'` |
 
-### 6.2 打包
-
-| 坑 | 解法 |
-|---|---|
-| `usr-local-linker` 收相对 `bin/xxx`，目标必须真实存在 | venv 里 `bin/hermes`（pip console script）**绝不能改名** |
-| 重叠 sed 造出双重前缀（`/tmp/fnos-fnos-fnos-hermes-…`） | 改完与上游原文全树 diff；sed BRE 里 `\.` 是字面点、`\+` 是字面量，写错会**静默不匹配** |
-| 参照仓库 `cmd/*`、`app/bin/*` 常是 100644 | 打包前 `chmod 755` |
-| 安装布局易搞错 | `app.tgz` 内容**直接解到 `/vol1/@appcenter/<appname>/`**（与 `cmd/` 同级），不是套一层 `app/` |
-
-### 6.3 安装
+### 6.2 安装
 
 | 坑 | 解法 |
 |---|---|
-| 「请先卸载应用中心版本…」提示是**误导文案** | 真实判定是「已装同版本或更高版本」，看 `/var/apps/<appname>/manifest` 的 `version` 即可，**别卸载** |
-| trim-cli 装 fpk 报 `requires license confirmation` / wizard 参数 | 加 `--accept-license --custom-parameters '[]' --volume-id 1 --yes` |
+| `browser-harness` 固定 `pillow==12.3.0`，与核心 `pillow==13.0.0` 冲突 | 装依赖时显式 `--override`（Pillow 13 / cryptography 50 / pynacl 1.6）；**不要**在源码目录跑 uv——那会同时启用 `[tool.uv]` 的 3 天发布年龄门禁，镜像缺上传日期时整轮解析判死 |
+| `install_callback` 与 `upgrade_callback` 是两份独立实现 | 改装依赖逻辑必须同步改两个；只改一个会「全新安装 OK、升级失败」 |
+| 换 venv 后 `hermes` 指向不存在的 `venv.new` | 必须重写入口 shebang（日志出现 `repaired venv entry points`） |
+| 升级回调漏装面板依赖 | `aiohttp`/`python-docx`/`openpyxl`/`python-pptx`/`edge-tts`/`psutil` 要与 install 回调完全一致 |
+| 全局 `pkill -f "hermes-webui.*"` 会误杀 | 一律按 `$TRIM_APPDEST` / `$DATA_DIR/venv` 路径限定 |
+| 「请先卸载应用中心版本…」是误导文案 | 真实判定是「已装同版本或更高」，看 manifest 的 `version` |
 
-### 6.4 发布与交付
+### 6.3 运行
 
 | 坑 | 解法 |
 |---|---|
-| PAT 缺 `workflow` scope 推不了 `.github/workflows/**` | 工作流暂存 `tools/actions/build-fpk.yml`，补 scope 后 `git mv` 回去 |
+| 端口被孤儿进程占用，反代反复重启 | `ss -tlnp` 找 PID，确认属于本实例再杀；supervisor 会自行重启子进程 |
+| 缺 `aiohttp` 时 api_server 静默不启用 | `gateway.log` 出现 `API Server: aiohttp not installed`；面板依赖必须在装包期装齐 |
+| 插件导入旧模块路径 | 0.23 起 `agent.message_content` 迁到 `session_rules.turns`，插件需兼容两条路径 |
+| 重装旧包覆盖新补丁 | 外壳代码随包走；回滚前先确认新版外壳是否已在用 |
+
+### 6.4 发布
+
+| 坑 | 解法 |
+|---|---|
+| 上传后 `browser_download_url` 为 null | 必须判 HTTP 201 + 字段非空，再看 `Content-Length` 与本地一致 |
+| tag 已存在导致 422 | 先 `git push` 再建 Release；`target_commitish` 必须是远端已有的 commit |
+| PAT 缺 `workflow` scope 推不了 `.github/workflows/**` | 工作流暂存 `tools/actions/`，补 scope 后 `git mv` 回去 |
 | 交付副本权限 | 拷贝后 `chmod 644` + `stat -c '%A %U:%G %s %n'` 复核（`ls` 显示 `----------` 是 TrimACL 假象） |
-| 远程 HTTP 型 MCP 全废（`requires HTTP transport but mcp.client.streamable_http is not available`） | 上游 `ensure_mcp_sdk()` 把「已尝试」标志无条件置位，首次符号导入一失败 HTTP 支持永久为 False；且世代环境缺 `mcp` extra。报错纯误导（真机远端正常）。**修法已回灌**：`tools/apply-kernel-patches.py` + `build-local.sh` 自动应用；ledger extras 必须含 `mcp` |
-| 装完 MCP 后 config.yaml 涨到几百 MB、网关反复自启（`formatting error at line NNN` / 看门狗 exit 75） | **本包外壳自己的 bug**（官方上游树里没有 monitor.js）：`server/monitor.js` 每 180 秒把 `mcp_servers` 写回 config.yaml，解析侧取 YAML 原文、写回侧再 `JSON.stringify` 一次 → 转义层数每轮 +1 → 14KB 涨到 268MB。**任何 MCP 条目都会触发**（http/stdio 实测均涨到 268MB 量级）。**修法已回灌**：`tools/patch-monitor-mcp-escape.py`，由 `tools/apply-kernel-patches.py` 统一调用（内核+外壳同一入口）。**升级后必查 `stat -c%s config.yaml`**：正常 14KB 量级，超 1MB 即复发。体检：`scripts/mcp_config_bloat_probe.sh` |
-
-> 上传本身的三个坑（`upload_url` / `--http1.1` / 校验返回码）见 [5.1](#51-三条铁律)。
 
 ## 7. 仓库导览
 
-### 7.1 目录结构
-
 ```
-manifest / config/            fnOS 元数据、用户与 data-share、/usr/local/bin 软链
-config/bootstrap/             内置源码版本（构建脚本覆写）
-config/prompts/               安装时铺到数据目录的 SOUL / AGENTS / config.yaml / skills
-cmd/                          fnOS 生命周期：install/upgrade/uninstall/config/main
-app/server/  app/ui/          监控守护进程 + Web API + 连接器 / 定制控制台
-app/bin/fnos-hermes           CLI 包装（等价于 venv 里的 hermes）
-app/hermes-src/               官方源码（构建时拉取，不入库）
-tools/                        构建、自检、兼容体检、发布脚本（见上）
-tools/actions/build-fpk.yml   GitHub Actions 工作流（因 PAT 缺 workflow scope 暂存此处）
+app/
+  webui/            hermes-webui 面板（MIT，第三方）
+  webui-ext/        面板扩展（渠道设置页）
+  tools/            supervisor.py / proxy.py / channels.py
+  bin/              hermes-webui、hermes-webui-channel（uv 二进制不入库）
+  ui/               fnOS 桌面入口（config + images）
+  python-runtime/   CPython 3.14.7 运行时分发包
+  hermes-src/       官方内核源码（构建时解入，不入库）
+cmd/                9 个 fnOS 生命周期脚本（install/upgrade/uninstall/config/main）
+config/             bootstrap（版本坐标）/ privilege / resource / prompts
+wizard/             安装向导
+tools/              构建、演练、发布脚本
+manifest            包元数据（appname / version / 图标 / checksum）
 ```
-
-### 7.2 CI：可选路径
-
-`tools/actions/build-fpk.yml` 是完整可用的工作流（含参照仓库缺的**拉源码**与**生成图标**两步），因 PAT 缺 `workflow` scope 暂存普通目录。补 scope 后：
-
-```bash
-git mv tools/actions/build-fpk.yml .github/workflows/build-fpk.yml && git commit -m "启用 CI" && git push
-```
-
-**本机构建才是当前主路径**，CI 为可选补充。
 
 ## 8. 致谢与许可
 
-- 打包骨架：[veenyi/fnos-hermes-agent](https://github.com/veenyi/fnos-hermes-agent)（→ [iranee/fnos-hermes-agent](https://github.com/iranee/fnos-hermes-agent)），见 [ATTRIBUTION.md](ATTRIBUTION.md)
 - 内置内核：[NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent)（**MIT**，版权归 Nous Research）
+- 面板：Hermes Web UI Contributors（**MIT**）
+- 打包骨架：[veenyi/fnos-hermes-agent](https://github.com/veenyi/fnos-hermes-agent)（→ [iranee/fnos-hermes-agent](https://github.com/iranee/fnos-hermes-agent)），见 [ATTRIBUTION.md](ATTRIBUTION.md)
 - 打包代码：**GPL-3.0**，见 [LICENSE](LICENSE)
