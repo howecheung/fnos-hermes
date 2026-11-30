@@ -79,9 +79,12 @@ stop_process() {
     rm -f "${PID_FILE}"
 
     # leftovers that outlived the supervisor; patterns are pinned to this app path
-    pkill -9 -f "${TRIM_APPDEST}/tools/supervisor.py" 2>/dev/null
     pkill -9 -f "${TRIM_APPDEST}/webui/server.py" 2>/dev/null
-    pkill -9 -f "${TRIM_APPDEST}/hermes-src.*gateway run" 2>/dev/null
+    pkill -9 -f "${TRIM_APPDEST}/tools/proxy.py" 2>/dev/null
+    # gateway 的 cmdline 是 "<venv>/python3 -m hermes_cli.main gateway run"，
+    # 不含 APPDEST/hermes-src，必须按 venv python 路径匹配（旧模式匹配不到 → 孤儿进程）
+    pkill -9 -f "${DATA_DIR}/venv/bin/python3 -m hermes_cli.main" 2>/dev/null
+    pkill -9 -f "${TRIM_APPDEST}/tools/supervisor.py" 2>/dev/null
     log_msg "stopped"
     return 0
 }

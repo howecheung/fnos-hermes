@@ -1,20 +1,10 @@
 #!/bin/bash
 #
-# hermes-webui upgrade callback: stop the runtime, then rebuild the venv
-# exactly like install_callback (which keeps the old venv if the new one
-# does not pass its smoke test).
-set -u
-APPNAME="hermes-webui"
-TRIM_APPDEST="${TRIM_APPDEST:-/var/apps/hermes-webui}"
-mkdir -p "/vol1/@appdata/hermes-webui" 2>/dev/null
-echo "$(date '+%Y-%m-%d %H:%M:%S') - [upgrade] stopping runtime" >> "/vol1/@appdata/hermes-webui/info.log" 2>/dev/null
-if [ -x "${TRIM_APPDEST}/cmd/main" ]; then "${TRIM_APPDEST}/cmd/main" stop >/dev/null 2>&1 || true; fi
-pkill -9 -f "hermes-webui.*/tools/supervisor.py" 2>/dev/null
-pkill -9 -f "hermes-webui.*webui/server.py" 2>/dev/null
-pkill -9 -f "hermes-webui/.*gateway run" 2>/dev/null
-sleep 1
+# hermes-webui upgrade callback (own implementation).
 #
-# hermes-webui install callback (own implementation).
+# 与 install_callback 保持同一份实现，只多一步「先停运行中实例」。
+# ⚠️ fnOS 升级时 install_callback 与 upgrade_callback 会先后各跑一次：
+#    改任何装依赖/建 venv 的逻辑，两个文件必须同步改（2026-11-30 事故教训）。
 #
 # Builds the runtime venv from the bundled hermes-agent source, then swaps it in
 # only after `hermes --version` works — a failed install leaves the previous venv
@@ -34,6 +24,17 @@ WEBUI_DIR="${TRIM_APPDEST}/webui"
 VENV="${DATA_DIR}/venv"
 VENV_NEW="${DATA_DIR}/venv.new"
 PIP_INDEX="${PIP_INDEX_URL:-https://mirrors.aliyun.com/pypi/simple/}"
+
+# ---------------------------------------------------------------------------
+# 0. 先停掉运行中的实例（路径限定，绝不碰同机其它实例或演练环境）
+# ---------------------------------------------------------------------------
+APPDEST_REAL="$(readlink -f "${TRIM_APPDEST}" 2>/dev/null || echo "${TRIM_APPDEST}")"
+if [ -x "${TRIM_APPDEST}/cmd/main" ]; then "${TRIM_APPDEST}/cmd/main" stop >/dev/null 2>&1 || true; fi
+pkill -9 -f "${APPDEST_REAL}/webui/server.py" 2>/dev/null || true
+pkill -9 -f "${APPDEST_REAL}/tools/proxy.py" 2>/dev/null || true
+pkill -9 -f "${DATA_DIR}/venv/bin/python3 -m hermes_cli.main" 2>/dev/null || true
+pkill -9 -f "${APPDEST_REAL}/tools/supervisor.py" 2>/dev/null || true
+sleep 1
 EXTRAS="${HERMES_EXTRAS:-feishu,telegram}"
 
 mkdir -p "${VAR_DIR}" "${DATA_DIR}" "${DATA_DIR}/workspace" 2>/dev/null
@@ -41,7 +42,8 @@ mkdir -p "${VAR_DIR}" "${DATA_DIR}" "${DATA_DIR}/workspace" 2>/dev/null
 log_msg() { local m; m="$(date '+%Y-%m-%d %H:%M:%S') - [install] $1"; echo "$m" >> "${LOG_FILE}" 2>/dev/null; echo "$m"; }
 die() { log_msg "ERROR: $1"; tail -40 "${LOG_FILE}" 2>/dev/null | sed 's/^/  | /'; exit 1; }
 
-log_msg "=== install start (pkg 0.23.0-1) ==="
+PKGVER=$(sed -n "s/^version *= *//p" "$(dirname "$0")/../manifest" 2>/dev/null | tr -d " \"" | head -1)
+log_msg "=== upgrade start (pkg ${PKGVER:-unknown}) ==="
 log_msg "APPDEST=${TRIM_APPDEST} PKGHOME=${TRIM_PKGHOME} PKGVAR=${TRIM_PKGVAR}"
 
 [ -f "${SRC_DIR}/pyproject.toml" ] || die "hermes source missing: ${SRC_DIR}"
@@ -52,6 +54,19 @@ log_msg "APPDEST=${TRIM_APPDEST} PKGHOME=${TRIM_PKGHOME} PKGVAR=${TRIM_PKGVAR}"
 #    0.22.x dependencies are pinned behind `python_version >= '3.14'`, so 3.11
 #    installs 34 packages short and hermes dies with ImportError.
 # ---------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# 0. bundled CPython 3.14 (self-contained; no host python needed)
+# ---------------------------------------------------------------------------
+RUNTIME_TGZ=$(ls "${TRIM_APPDEST}"/python-runtime/*.tar.gz 2>/dev/null | head -1)
+if [ -n "${RUNTIME_TGZ}" ] && [ ! -d "${DATA_DIR}/python-runtime" ]; then
+    log_msg "unpacking bundled python runtime: ${RUNTIME_TGZ}"
+    mkdir -p "${DATA_DIR}/python-runtime"
+    tar -xzf "${RUNTIME_TGZ}" -C "${DATA_DIR}/python-runtime" \
+        && log_msg "python runtime ready" \
+        || log_msg "WARNING: python runtime unpack failed"
+fi
+
 find_py314() {
     local cand v
     for cand in \
@@ -99,11 +114,16 @@ fi
 "${VENV_NEW}/bin/python3" -m ensurepip --upgrade >> "${LOG_FILE}" 2>&1 || true
 
 PIP="${VENV_NEW}/bin/python3 -m pip"
+# Hermes >=0.23.0 用 [tool.uv] override-dependencies 化解 Pillow / cryptography 冲突，
+# 但同一段还有 exclude-newer（3 天发布年龄门禁）——在镜像缺上传日期时会把整个解析判死。
+# 因此：**不在源码目录执行**（避开该段），改为在原位显式传 --override。
+OVR="$(mktemp)"
+printf 'Pillow==13.0.0\ncryptography==50.0.2\npynacl>=1.6,<1.7\n' > "$OVR"
 
 log_msg "installing hermes-agent[${EXTRAS}] (uv path is ~1 minute)"
 if [ -x "${UV_BIN}" ]; then
     if ! UV_INDEX_URL="${PIP_INDEX}" "${UV_BIN}" pip install \
-            --python "${VENV_NEW}/bin/python3" \
+            --python "${VENV_NEW}/bin/python3" --override "$OVR" \
             -e "${SRC_DIR}[${EXTRAS}]" >> "${LOG_FILE}" 2>&1; then
         log_msg "uv install failed — falling back to pip"
         ${PIP} install --disable-pip-version-check --no-cache-dir \
@@ -126,12 +146,12 @@ log_msg "installing webui requirements"
 if [ -x "${UV_BIN}" ]; then
     UV_INDEX_URL="${PIP_INDEX}" "${UV_BIN}" pip install \
         --python "${VENV_NEW}/bin/python3" \
-        -r "${WEBUI_DIR}/requirements.txt" >> "${LOG_FILE}" 2>&1 \
+        -r "${WEBUI_DIR}/requirements.txt" aiohttp python-docx openpyxl python-pptx edge-tts psutil >> "${LOG_FILE}" 2>&1 \
         || log_msg "WARNING: webui requirements failed (panel will not start)"
 else
     ${PIP} install --disable-pip-version-check --no-cache-dir \
         --index-url "${PIP_INDEX}" \
-        -r "${WEBUI_DIR}/requirements.txt" >> "${LOG_FILE}" 2>&1 \
+        -r "${WEBUI_DIR}/requirements.txt" aiohttp python-docx openpyxl python-pptx edge-tts psutil >> "${LOG_FILE}" 2>&1 \
         || log_msg "WARNING: webui requirements failed (panel will not start)"
 fi
 
@@ -155,8 +175,76 @@ if [ -d "${VENV}" ]; then
 fi
 mv "${VENV_NEW}" "${VENV}" || die "could not activate the new venv"
 
+# uv/pip write absolute shebangs; this venv was created at venv.new, so every
+# console script still points there. Rewrite them now that the path is final.
+# NOTE: do this with Python over the *text* entry points only. A shell
+# grep|sed loop looked fine but silently skipped files (2026-10-29: every
+# console script kept the venv.new shebang and the app would not start).
+if [ -d "${VENV}/bin" ] && [ -x "${VENV}/bin/python3" ]; then
+    "${VENV}/bin/python3" - "${VENV_NEW}" "${VENV}" <<'PY'
+import os, sys
+
+old = sys.argv[1].encode()
+new = sys.argv[2].encode()
+venv = sys.argv[2]
+changed = 0
+for folder in (os.path.join(venv, "bin"), venv):
+    if not os.path.isdir(folder):
+        continue
+    for name in os.listdir(folder):
+        path = os.path.join(folder, name)
+        if not os.path.isfile(path):
+            continue
+        if name.endswith(".pyc") or name.endswith(".so"):
+            continue
+        try:
+            with open(path, "rb") as fh:
+                data = fh.read()
+        except OSError:
+            continue
+        if old not in data:
+            continue
+        if not (name == "pyvenv.cfg" or name.startswith("activate") or data.startswith(b"#!")):
+            continue
+        mode = os.stat(path).st_mode
+        with open(path, "wb") as fh:
+            fh.write(data.replace(old, new))
+        os.chmod(path, mode)
+        changed += 1
+print(changed)
+PY
+    log_msg "repaired venv entry points"
+fi
+
 # keep at most one previous venv (they are ~500MB each)
 ls -1d "${DATA_DIR}"/venv.old-* 2>/dev/null | sort | head -n -1 | xargs -r rm -rf
+
+# ---------------------------------------------------------------------------
+# 4b. guard: the swapped venv must actually execute, not just exist
+# (2026-10-29: hermes existed but its shebang pointed at venv.new -> ENOENT)
+# ---------------------------------------------------------------------------
+if ! "${VENV}/bin/hermes" --version >/dev/null 2>&1; then
+    log_msg "post-swap smoke test FAILED — restoring previous venv"
+    if [ -n "${OLD:-}" ] && [ -d "${OLD}" ]; then
+        rm -rf "${DATA_DIR}/venv.failed"
+        mv "${VENV}" "${DATA_DIR}/venv.failed"
+        mv "${OLD}" "${VENV}"
+        die "new venv is not runnable; previous venv restored"
+    fi
+    die "new venv is not runnable and no previous venv exists"
+fi
+
+MISSING=""
+for mod in aiohttp docx openpyxl pptx psutil; do
+    "${VENV}/bin/python3" -c "import ${mod}" 2>/dev/null || MISSING="${MISSING} ${mod}"
+done
+if [ -n "${MISSING}" ]; then
+    log_msg "installing missing runtime modules:${MISSING}"
+    "${VENV}/bin/python3" -m pip install --disable-pip-version-check \
+        --index-url "${PIP_INDEX}" ${MISSING} >> "${LOG_FILE}" 2>&1 \
+        || log_msg "WARNING: could not install${MISSING}"
+fi
+
 
 # ---------------------------------------------------------------------------
 # 5. per-home defaults the supervisor relies on

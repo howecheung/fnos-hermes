@@ -3,6 +3,16 @@
 # hermes-webui uninstall hooks: stop the runtime and leave the data directory in
 # place (the user's config, memory and sessions are the whole point of the app).
 #
+TRIM_PKGHOME="${TRIM_PKGHOME:-/vol1/@apphome/hermes-webui}"
+APPDEST_REAL="$(readlink -f "${TRIM_APPDEST}" 2>/dev/null || echo "${TRIM_APPDEST}")"
+VENV_PY="${TRIM_PKGHOME:-/vol1/@apphome/hermes-webui}/data/venv/bin/python3"
+# 只停本实例（路径限定）。全局 "hermes-webui.*" 模式会误杀同机其它实例，
+# 在假环境演练时更会把现网一起杀掉（2026-11-30 事故）。
+pkill -9 -f "${APPDEST_REAL}/webui/server.py" 2>/dev/null || true
+pkill -9 -f "${APPDEST_REAL}/tools/proxy.py" 2>/dev/null || true
+pkill -9 -f "${VENV_PY} -m hermes_cli.main" 2>/dev/null || true
+pkill -9 -f "${APPDEST_REAL}/tools/supervisor.py" 2>/dev/null || true
+
 set -u
 
 TRIM_APPDEST="${TRIM_APPDEST:-/var/apps/hermes-webui}"
@@ -16,9 +26,5 @@ log_msg "uninstall: stopping runtime"
 if [ -x "${TRIM_APPDEST}/cmd/main" ]; then
     "${TRIM_APPDEST}/cmd/main" stop >> "${LOG_FILE}" 2>&1 || true
 fi
-pkill -9 -f "hermes-webui.*/tools/supervisor.py" 2>/dev/null
-pkill -9 -f "hermes-webui.*webui/server.py" 2>/dev/null
-pkill -9 -f "hermes-webui/.*gateway run" 2>/dev/null
-pkill -9 -f "hermes-webui.*monitor.js" 2>/dev/null
 log_msg "uninstall: data directory kept"
 exit 0

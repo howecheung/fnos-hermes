@@ -1,3 +1,27 @@
+## 0.23.5-4 — 升级回调与安装回调合并（2026-11-30 深夜）
+
+- `upgrade_callback` 以 `install_callback` 为基准重写：只多「先停运行中实例」一段，其余逐字一致
+  （此前漏了 venv shebang 修复、webui 依赖 aiohttp/python-docx 等，升级后 hermes 会指向不存在的 venv.new）
+- 所有 `pkill` 改为按 `$TRIM_APPDEST` / `$DATA_DIR/venv` 路径限定：演练或同机多实例时不再误杀
+- `tools/dryrun-upgrade.sh`：假环境模拟「已有旧 venv 的升级」，与 `dryrun-install.sh` 互补
+- 验收：两条演练均 `hermes --version` = v0.23.5 (a428f534)，pillow 13 / lark-oapi 1.7.5 / aiohttp 3.14.5 齐全
+
+⚠️ 0.23.5-1/-2/-3 作废（-1 升级回调未修；-2 遗留全局 pkill；-3 升级回调缺 shebang 修复与面板依赖）。
+
+## 0.23.5-2 — 修升级回调（2026-11-30 深夜）
+
+**0.23.5-1 真机升级失败**，根因：`install_callback` 修好了依赖冲突，但 `upgrade_callback`
+是另一份独立实现（旧逻辑，uv 不带 `--override`），fnOS 升级时先跑 install 再跑 upgrade，
+第二步在 Pillow 冲突上失败 → 应用停在未启动状态。用户只装了一个包也复现。
+
+**本版修法**：
+- `upgrade_callback` 同步改：中性目录 + 显式 `--override`（Pillow 13 / cryptography 50 / pynacl 1.6）
+- `upgrade_callback` 补上 bundled python-runtime 解包（与 install 同款幂等）
+- 两个回调的启动日志改为动态读 manifest 版本（原写死 0.23.0-1）
+- 新增 `tools/dryrun-upgrade.sh`：假环境模拟已有旧 venv 的升级路径
+
+**验收**：install 与 upgrade 两条路径的演练均通过（venv 重建为 0.23.5，pillow==13.0.0）。
+
 ## 0.23.5-1 — 内核升 v0.23.5（2026-11-30）
 
 **背景**：按「只跟大版本」策略跟进 v0.23.0（Hearth Release）之后的稳定补丁线，内核 v0.22.5 → **v0.23.5**。
