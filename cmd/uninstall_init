@@ -1,9 +1,24 @@
 #!/bin/bash
+#
+# hermes-webui uninstall hooks: stop the runtime and leave the data directory in
+# place (the user's config, memory and sessions are the whole point of the app).
+#
+set -u
 
-"${TRIM_APPDEST}/cmd/main" stop 2>/dev/null || true
+TRIM_APPDEST="${TRIM_APPDEST:-/var/apps/hermes-webui}"
+TRIM_PKGVAR="${TRIM_PKGVAR:-/vol1/@appdata/hermes-webui}"
+LOG_FILE="${TRIM_PKGVAR}/info.log"
 
-pkill -f "fnos-hermes.*monitor.js" 2>/dev/null || true
-pkill -f "fnos-hermes/.+gateway" 2>/dev/null || true
-pkill -f "fnos-hermes/.+dashboard" 2>/dev/null || true
+mkdir -p "${TRIM_PKGVAR}" 2>/dev/null
+log_msg() { echo "$(date '+%Y-%m-%d %H:%M:%S') - [${0##*/}] $1" >> "${LOG_FILE}" 2>/dev/null; }
 
+log_msg "uninstall: stopping runtime"
+if [ -x "${TRIM_APPDEST}/cmd/main" ]; then
+    "${TRIM_APPDEST}/cmd/main" stop >> "${LOG_FILE}" 2>&1 || true
+fi
+pkill -9 -f "hermes-webui.*/tools/supervisor.py" 2>/dev/null
+pkill -9 -f "hermes-webui.*webui/server.py" 2>/dev/null
+pkill -9 -f "hermes-webui/.*gateway run" 2>/dev/null
+pkill -9 -f "hermes-webui.*monitor.js" 2>/dev/null
+log_msg "uninstall: data directory kept"
 exit 0

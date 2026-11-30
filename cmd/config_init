@@ -1,5 +1,3 @@
 #!/bin/bash
-
-### 配置变更前回调
-
+# hermes-webui config hooks — configuration lives in the app, not in fnOS.
 exit 0

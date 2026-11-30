@@ -1,17 +1,18 @@
 {
   ".url": {
-    "fnos-hermes.Application": {
-      "title": "fnOS Hermes",
+    "hermes-webui.Application": {
+      "title": "Hermes Agent",
       "icon": "images/icon_{0}.png",
-      "type": "iframe",
+      "type": "url",
       "protocol": "http",
-      "gatewaySocket": "fnos-hermes.sock",
-      "gatewayPrefix": "/app/fnos-hermes",
-      "port": "",
-      "url": "/app/fnos-hermes",
+      "port": "8671",
+      "url": "/",
       "allUsers": false,
       "control": {
-        "accessPerm": "readonly"
+        "accessPerm": "editable",
+        "fullUrlPerm": "readonly",
+        "portPerm": "readonly",
+        "pathPerm": "readonly"
       }
     }
   }

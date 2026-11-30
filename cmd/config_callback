@@ -1,5 +1,3 @@
 #!/bin/bash
-
-### 配置变更后回调 — hermes-agent 通过控制面板自行管理配置
-
+# hermes-webui config hooks — configuration lives in the app, not in fnOS.
 exit 0

@@ -1,0 +1,7 @@
+#!/bin/bash
+# Channel switch entry for this fnOS Hermes instance.
+#   hermes-webui-channel list | enable <name> | disable <name> | env
+set -u
+DATA_DIR="${TRIM_PKGHOME:-/var/apps/hermes-webui/home}/data"
+APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+exec "${DATA_DIR}/venv/bin/python3" "${APP_DIR}/tools/channels.py" "$@"

@@ -1,0 +1,17 @@
+#!/bin/bash
+# Thin CLI wrapper: `hermes-webui <args>` runs the bundled hermes CLI with this
+# app's own HERMES_HOME, without shadowing the community package's `hermes`.
+set -e
+
+DATA_DIR="${TRIM_PKGHOME:-/var/apps/hermes-webui/home}/data"
+HERMES_BIN="${DATA_DIR}/venv/bin/hermes"
+
+if [ ! -x "${HERMES_BIN}" ]; then
+    echo "hermes-agent is not installed in this app's venv; reinstall the package." >&2
+    exit 1
+fi
+
+export HOME="${DATA_DIR}"
+export HERMES_HOME="${DATA_DIR}"
+export PATH="${DATA_DIR}/venv/bin:/usr/local/bin:/usr/bin:/bin"
+exec "${HERMES_BIN}" "$@"

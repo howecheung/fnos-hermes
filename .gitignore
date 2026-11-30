@@ -46,3 +46,6 @@ _restore021/
 askpass*.cmd
 webdav-credentials
 *.private*
+app/bin/uv
+app/hermes-src/node_modules
+**/__pycache__/
