@@ -104,7 +104,7 @@
 | 形态 | 构建脚本 | 前置 | 说明 |
 |---|---|---|---|
 | **纯 Python 外壳（现役）** | `tools/build-pyshell.sh` | 只要 fnpack + 源码 tarball + uv | 面板是 `app/webui`，不预构建官方前端，**不需要 node/npm** |
-| node 外壳（≤0.22.0-4，历史） | `tools/build-local.sh` | Node 24 + 兼容 npm + 前端预构建 | 仅作历史参照 |
+| node 外壳（≤0.22.0-4，历史） | （脚本已移除） | Node 24 + 兼容 npm + 前端预构建 | 仅存于 git 历史的旧提交 |
 
 ### 3.2 四条命令
 
@@ -236,9 +236,9 @@ app/
   python-runtime/   CPython 3.14.7 运行时分发包
   hermes-src/       官方内核源码（构建时解入，不入库）
 cmd/                9 个 fnOS 生命周期脚本（install/upgrade/uninstall/config/main）
-config/             bootstrap（版本坐标）/ privilege / resource / prompts
+config/             bootstrap（版本坐标）/ privilege / resource
 wizard/             安装向导
-tools/              构建、演练、发布脚本
+tools/              build-pyshell / dryrun-install / dryrun-upgrade / publish-release / make-icons
 manifest            包元数据（appname / version / 图标 / checksum）
 ```
 

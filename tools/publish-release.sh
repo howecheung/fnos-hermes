@@ -22,15 +22,15 @@ cd "$REPO_DIR"
 OWNER_REPO="${OWNER_REPO:-howecheung/fnos-hermes}"
 API="https://api.github.com/repos/${OWNER_REPO}"
 TAG="v${PKG_VERSION}"
-FPK="dist/fnos-hermes_v${PKG_VERSION}.fpk"
+FPK="dist/hermes-webui_v${PKG_VERSION}.fpk"
 ASSET="$(basename "$FPK")"
 
 TOKEN="${GITHUB_TOKEN:-}"
-if [ -z "$TOKEN" ] && [ -f /vol1/@apphome/hermes-agent/data/.env ]; then
-  TOKEN="$(grep -m1 '^GITHUB_TOKEN=' /vol1/@apphome/hermes-agent/data/.env | cut -d= -f2- | tr -d '"'"'"' \r')"
+if [ -z "$TOKEN" ] && [ -f /vol1/@apphome/hermes-webui/data/.env ]; then
+  TOKEN="$(grep -m1 '^GITHUB_TOKEN=' /vol1/@apphome/hermes-webui/data/.env | cut -d= -f2- | tr -d '"'"'"' \r')"
 fi
 [ -n "$TOKEN" ] || { echo "缺少 GITHUB_TOKEN"; exit 1; }
-[ -f "$FPK" ] || { echo "找不到 $FPK，先跑 tools/build-local.sh"; exit 1; }
+[ -f "$FPK" ] || { echo "找不到 $FPK，先跑 tools/build-pyshell.sh"; exit 1; }
 
 SHA="$(sha256sum "$FPK" | cut -d' ' -f1)"
 SIZE="$(stat -c%s "$FPK")"
@@ -41,17 +41,15 @@ AUTH=(-H "Authorization: token ${TOKEN}" -H "Accept: application/vnd.github+json
 NOTES="$(cat <<EOF
 fnOS 原生安装的第三方打包版 Hermes Agent（跟随上游 NousResearch/hermes-agent）。
 
-**本版变更：修复应用中心图标**
-- 根因：\`ICON.PNG\` 只有 256×256，fnOS 应用中心要求 512×512，尺寸不合格 → 详情页显示灰色包裹占位图
-- 现在按规格生成整套图标（512 / 256 / 64），桌面入口一并修正
-- 出包自动自检新增图标尺寸断言，尺寸不对直接拦下不给发版
-
 **坐标**
-- 包版本：\`${PKG_VERSION}\`　内置上游内核：\`${HERMES_VERSION}\`（tag \`${HERMES_TAG}\`）
-- 可与官方 \`hermes-agent\` 包并存：独立 appname / 端口 8660·8743·9220 / 数据目录 / CLI \`fnos-hermes\`
+- 包版本：\`${PKG_VERSION}\`　内置内核：\`${HERMES_TAG}\`（\`${HERMES_VERSION}\`）
+- 形态：纯 Python 外壳（面板 8788 / 网关 8643 仅回环，包内反代对外 8671）
+- 运行时：随包 CPython 3.14.7；安装时现场建 venv（阿里云源优先）
 
 **安装**
-- fnOS 应用中心 → 手动安装 → 选本 fpk（已装旧版会走升级流程）
+- 应用中心 → 本地安装 → 选本 fpk（已装旧版会走升级流程，数据保留）
+- 安装约 2–4 分钟；完成后自动启动，飞书/微信短暂断线后自动重连
+- 回滚：装回上一版 fpk，数据目录不动
 
 **校验**
 \`\`\`
@@ -66,7 +64,7 @@ REL_JSON="$(mktemp)"
 curl -sS --http1.1 "${AUTH[@]}" -o "$REL_JSON" "${API}/releases/tags/${TAG}" || true
 if ! jq -e '.id' "$REL_JSON" >/dev/null 2>&1; then
   echo "新建 Release ${TAG}"
-  jq -n --arg tag "$TAG" --arg name "${TAG} — 应用中心图标修复" --arg body "$NOTES" \
+  jq -n --arg tag "$TAG" --arg name "Hermes Agent ${TAG} (fnOS fpk, kernel ${HERMES_VERSION})" --arg body "$NOTES" \
      '{tag_name:$tag, target_commitish:"main", name:$name, body:$body, draft:false, prerelease:false}' > "${REL_JSON}.req"
   curl -sS --http1.1 "${AUTH[@]}" -H "Content-Type: application/json" \
        --data-binary @"${REL_JSON}.req" -o "$REL_JSON" "${API}/releases" || true
