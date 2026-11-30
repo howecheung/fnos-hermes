@@ -1,3 +1,28 @@
+## 0.23.5-1 — 内核升 v0.23.5（2026-11-30）
+
+**背景**：按「只跟大版本」策略跟进 v0.23.0（Hearth Release）之后的稳定补丁线，内核 v0.22.5 → **v0.23.5**。
+外壳形态不变（纯 Python：gateway 8643 / webui 8788 仅回环，包内反代 8671）。
+
+**升级审计（实测，非推断）**：
+- 契约面：`gateway run --replace`、`API_SERVER_PORT/KEY`、`/health`·`/health/detailed`·`/v1/health`·`/v1/runs` 全部保留；
+  面板引用的 48 个内核模块在 0.23.5 中逐一存在。
+- 依赖面：核心依赖仍全部带 `python_version >= '3.14'` → 包内 CPython 3.14 方案继续有效；`feishu/telegram` extras 存在。
+- 插件面：`MemoryProvider` 抽象方法集未变；**OpenViking 插件的 `agent.message_content` 在 0.23 已迁到 `session_rules.turns`**，
+  插件侧已做双路兼容（新路径优先，0.22.x 回退）。
+
+**本次修掉的三个真阻塞**：
+1. **Pillow 依赖冲突**：上游用 `[tool.uv] override-dependencies` 把 browser-harness 的 `pillow==12.3.0` 覆盖成 13.0.0，
+   但 uv 只在**工作目录=源码目录**时读取该段 → `cmd/install_callback` 现在先 `cd "$SRC_DIR"` 再装，装完回切。
+2. **安装日志版本号写死**（原为 0.23.0-1）→ 改为运行时从 manifest 读取。
+3. **OpenViking 插件导入断点**（见上）。
+
+**构建流水线换轨**：新增 `tools/build-pyshell.sh`（不需要 node/npm/pnpm；不预构建 web_dist/ui-tui）。
+上游 0.23 把根 `package.json` 迁到 pnpm 并拒绝 npm —— 对本形态无影响（面板是 `app/webui`，非官方 Dashboard）。
+源码瘦身口径与 0.22.5-42 一致：去掉 tests/tests-js/evals/website/web/ui-tui/docker/nix/uv.lock/pnpm-*。
+
+**验证**：沙箱（隔离 HERMES_HOME）实测 —网关启动、`/health` 200、真实对话（deepseek-v4.1-flash-1017）正常、
+面板登录+会话读取正常、web-deepseek 与 openviking 插件加载正常；另跑假环境 `install_callback` 全流程建 venv 通过。
+
 ## 0.22.5-42 — 现役装机回灌（2026-11-30 sync）
 
 **形态切换（0.22.5-3x→-42，2026-10-30）**：node 外壳（monitor.js + 8660/9220）退役，

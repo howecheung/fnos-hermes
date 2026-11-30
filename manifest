@@ -1,8 +1,8 @@
 appname               = hermes-webui
-version               = 0.22.5-42
+version               = 0.23.5-1
 display_name          = Hermes Agent
 icon                  = ICON.PNG
-desc                  = 官方 Hermes Agent（NousResearch/hermes-agent v0.22.5）+ hermes-webui 面板，fnOS 打包版。与已装的 fnOS Hermes 完全并存：独立 appname / 用户 / 数据目录 / 端口。<br/><br/><strong>组成：</strong><br/>• 内核：官方 hermes-agent v0.22.5（MIT），源码随包<br/>• 网关：hermes gateway run，平台适配器 + API server，端口 8643（仅回环）<br/>• 面板：hermes-webui，仅监听 127.0.0.1:8788，聊天经 Gateway API<br/>• 渠道：微信 / 飞书 / 钉钉 / QQ / 企业微信 / Telegram / Slack / Discord，面板内配置、查看连接状态、重启网关<br/>• 知识库：面板内浏览与搜索 data/knowledge 笔记，Markdown 渲染<br/>• 入口：包内反代，对外只开 8671<br/>• 进程管理：Python supervisor，按 gateway→webui→proxy 拉起，崩溃退避重启<br/>• 运行时：包内自带 CPython 3.14，不需外机 Python<br/><br/><strong>说明：</strong><br/>• 数据目录 /vol1/@apphome/hermes-webui/data，卸载保留<br/>• 面板密码在 data/.webui-password，首装后 root 读取<br/>• 首次安装需联网装 pip 依赖（阿里云源优先）<br/><br/><strong>免责：</strong>社区第三方打包，与 Nous Research 官方无关。
+desc                  = 官方 Hermes Agent（NousResearch/hermes-agent v0.23.5）+ hermes-webui 面板，fnOS 打包版。与已装的 fnOS Hermes 完全并存：独立 appname / 用户 / 数据目录 / 端口。<br/><br/><strong>组成：</strong><br/>• 内核：官方 hermes-agent v0.23.5（MIT），源码随包<br/>• 网关：hermes gateway run，平台适配器 + API server，端口 8643（仅回环）<br/>• 面板：hermes-webui，仅监听 127.0.0.1:8788，聊天经 Gateway API<br/>• 渠道：微信 / 飞书 / 钉钉 / QQ / 企业微信 / Telegram / Slack / Discord，面板内配置、查看连接状态、重启网关<br/>• 知识库：面板内浏览与搜索 data/knowledge 笔记，Markdown 渲染<br/>• 入口：包内反代，对外只开 8671<br/>• 进程管理：Python supervisor，按 gateway→webui→proxy 拉起，崩溃退避重启<br/>• 运行时：包内自带 CPython 3.14，不需外机 Python<br/><br/><strong>说明：</strong><br/>• 数据目录 /vol1/@apphome/hermes-webui/data，卸载保留<br/>• 面板密码在 data/.webui-password，首装后 root 读取<br/>• 首次安装需联网装 pip 依赖（阿里云源优先）<br/><br/><strong>免责：</strong>社区第三方打包，与 Nous Research 官方无关。
 platform              = x86
 source                = thirdparty
 maintainer            = Nous Research

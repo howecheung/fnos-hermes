@@ -27,7 +27,8 @@ mkdir -p "${VAR_DIR}" "${DATA_DIR}" "${DATA_DIR}/workspace" 2>/dev/null
 log_msg() { local m; m="$(date '+%Y-%m-%d %H:%M:%S') - [install] $1"; echo "$m" >> "${LOG_FILE}" 2>/dev/null; echo "$m"; }
 die() { log_msg "ERROR: $1"; tail -40 "${LOG_FILE}" 2>/dev/null | sed 's/^/  | /'; exit 1; }
 
-log_msg "=== install start (pkg 0.23.0-1) ==="
+PKGVER=$(sed -n "s/^version *= *//p" "$(dirname "$0")/../manifest" 2>/dev/null | tr -d " \"" | head -1)
+log_msg "=== install start (pkg ${PKGVER:-unknown}) ==="
 log_msg "APPDEST=${TRIM_APPDEST} PKGHOME=${TRIM_PKGHOME} PKGVAR=${TRIM_PKGVAR}"
 
 [ -f "${SRC_DIR}/pyproject.toml" ] || die "hermes source missing: ${SRC_DIR}"
@@ -98,6 +99,10 @@ fi
 "${VENV_NEW}/bin/python3" -m ensurepip --upgrade >> "${LOG_FILE}" 2>&1 || true
 
 PIP="${VENV_NEW}/bin/python3 -m pip"
+ORIG_CWD="$PWD"
+# Hermes >=0.23.0 在 [tool.uv] 里用 override-dependencies 化解 Pillow/cryptography 冲突；
+# uv 只在工作目录=项目目录时读取该段，否则解析会在 browser-harness 的 pillow==12.3.0 处失败。
+cd "${SRC_DIR}" || die "cannot enter ${SRC_DIR}"
 
 log_msg "installing hermes-agent[${EXTRAS}] (uv path is ~1 minute)"
 if [ -x "${UV_BIN}" ]; then
@@ -135,6 +140,8 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+cd "${ORIG_CWD}" || true
+
 # 3. smoke test before touching the live venv
 # ---------------------------------------------------------------------------
 if ! "${VENV_NEW}/bin/hermes" --version >> "${LOG_FILE}" 2>&1; then
