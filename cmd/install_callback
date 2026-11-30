@@ -99,15 +99,16 @@ fi
 "${VENV_NEW}/bin/python3" -m ensurepip --upgrade >> "${LOG_FILE}" 2>&1 || true
 
 PIP="${VENV_NEW}/bin/python3 -m pip"
-ORIG_CWD="$PWD"
-# Hermes >=0.23.0 在 [tool.uv] 里用 override-dependencies 化解 Pillow/cryptography 冲突；
-# uv 只在工作目录=项目目录时读取该段，否则解析会在 browser-harness 的 pillow==12.3.0 处失败。
-cd "${SRC_DIR}" || die "cannot enter ${SRC_DIR}"
+# Hermes >=0.23.0 用 [tool.uv] override-dependencies 化解 Pillow / cryptography 冲突，
+# 但同一段还有 exclude-newer（3 天发布年龄门禁）——在镜像缺上传日期时会把整个解析判死。
+# 因此：**不在源码目录执行**（避开该段），改为在原位显式传 --override。
+OVR="$(mktemp)"
+printf 'Pillow==13.0.0\ncryptography==50.0.2\npynacl>=1.6,<1.7\n' > "$OVR"
 
 log_msg "installing hermes-agent[${EXTRAS}] (uv path is ~1 minute)"
 if [ -x "${UV_BIN}" ]; then
     if ! UV_INDEX_URL="${PIP_INDEX}" "${UV_BIN}" pip install \
-            --python "${VENV_NEW}/bin/python3" \
+            --python "${VENV_NEW}/bin/python3" --override "$OVR" \
             -e "${SRC_DIR}[${EXTRAS}]" >> "${LOG_FILE}" 2>&1; then
         log_msg "uv install failed — falling back to pip"
         ${PIP} install --disable-pip-version-check --no-cache-dir \
@@ -140,8 +141,6 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-cd "${ORIG_CWD}" || true
-
 # 3. smoke test before touching the live venv
 # ---------------------------------------------------------------------------
 if ! "${VENV_NEW}/bin/hermes" --version >> "${LOG_FILE}" 2>&1; then

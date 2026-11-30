@@ -108,15 +108,19 @@ mv -f "$STAGE/${APPNAME}.fpk" "$FPK"
 
 say "6/7 追加小写 icon.png 并复核结构"
 [ -f "$STAGE/icon.png" ] || cp "$STAGE/ICON.PNG" "$STAGE/icon.png"
-printf '%s\n' "清单（顶层）:"; tar -tzf "$FPK" | awk -F/ '{print $1}' | sort -u | tr '\n' ' '; echo
-tar -tzf "$FPK" | grep -q '^cmd/install_callback$' || { echo "缺 cmd/install_callback"; exit 1; }
-tar -tzf "$FPK" | grep -q '^manifest$' || { echo "缺 manifest"; exit 1; }
+# 注意：不要把 tar 直接接 grep -q —— grep 命中即退出会让 tar 吃 SIGPIPE，
+# 配合 pipefail 会把「存在」误判成「缺失」。先落清单再查。
+LST="$WORK/fpk.list"; tar -tzf "$FPK" > "$LST"
+printf '%s\n' "清单（顶层）:"; awk -F/ '{print $1}' "$LST" | sort -u | tr '\n' ' '; echo
+grep -qx 'cmd/install_callback' "$LST" || { echo "缺 cmd/install_callback"; exit 1; }
+grep -qx 'manifest' "$LST" || { echo "缺 manifest"; exit 1; }
 echo "app.tgz 内含检查:"
 tar -xzf "$FPK" -C "$WORK" app.tgz
-tar -tzf "$WORK/app.tgz" | grep -qE '^\./?webui/server\.py$' || { echo "app.tgz 缺 webui/server.py"; exit 1; }
-tar -tzf "$WORK/app.tgz" | grep -qE '^\./?hermes-src/pyproject\.toml$' || { echo "app.tgz 缺 hermes-src"; exit 1; }
-tar -tzf "$WORK/app.tgz" | grep -qE '^\./?python-runtime/.*\.tar\.gz$' || { echo "app.tgz 缺 python-runtime"; exit 1; }
-tar -tzf "$WORK/app.tgz" | grep -qE '^\./?bin/uv$' || { echo "app.tgz 缺 bin/uv"; exit 1; }
+ALST="$WORK/app.list"; tar -tzf "$WORK/app.tgz" > "$ALST"
+grep -qx 'webui/server.py' "$ALST" || { echo "app.tgz 缺 webui/server.py"; exit 1; }
+grep -qx 'hermes-src/pyproject.toml' "$ALST" || { echo "app.tgz 缺 hermes-src"; exit 1; }
+grep -qE '^python-runtime/.*\.tar\.gz$' "$ALST" || { echo "app.tgz 缺 python-runtime"; exit 1; }
+grep -qx 'bin/uv' "$ALST" || { echo "app.tgz 缺 bin/uv"; exit 1; }
 
 say "7/7 结果"
 ls -lh "$FPK"

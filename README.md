@@ -62,48 +62,46 @@
 
 ## 3. 构建
 
-### 3.1 环境前提
+### 3.1 两代形态
 
-- fnOS x86_64，能访问 `codeload.github.com` / `registry.npmjs.org` / `github.com`
-- Node 24 + npm（**用仓库外的受支持版本**，原因见 [6.1](#61-构建)）
-- 磁盘：源码 + `node_modules` 约 500MB，出包约 58MB
+| 形态 | 构建脚本 | 前置 | 说明 |
+|---|---|---|---|
+| **纯 Python 外壳（0.22.5-3x 起，现役）** | `tools/build-pyshell.sh` | 只要 fnpack + 源码 tarball + uv | 面板是 `app/webui`（hermes-webui），不预构建官方前端 |
+| node 外壳（≤0.22.0-4，历史） | `tools/build-local.sh` | Node 24 + 兼容 npm + 前端预构建 | 仅作历史参照，产物形态已停用 |
 
-### 3.2 四条命令
+### 3.2 四条命令（现役形态）
 
 ```bash
 git clone https://github.com/howecheung/fnos-hermes.git && cd fnos-hermes
 
-vim config/bootstrap/hermes-version.env   # 改版本坐标：HERMES_TAG / HERMES_VERSION / PKG_VERSION
-bash tools/build-local.sh                 # 一条命令到底（冷构建 ~120s，同 tag 重打 ~30s）
-bash tools/check-upstream-compat.sh       # 升版本判卷，红了不要发版
+vim config/bootstrap/hermes-version.env   # HERMES_TAG / HERMES_VERSION / PKG_VERSION
+bash tools/build-pyshell.sh               # 一条命令到底：解源码→瘦身→写版本戳→装 uv→fnpack
+bash tools/dryrun-install.sh dist/<fpk>   # 假 TRIM 环境完整跑 install_callback（建 venv→装依赖→冒烟）
 bash tools/publish-release.sh             # 幂等发 GitHub Release
 ```
 
-产物 `dist/fnos-hermes_v<版本>.fpk`（约 58MB）。
+产物 `dist/hermes-webui_v<版本>.fpk`（约 105MB）。
 
-### 3.3 流水线六步
+### 3.3 流水线七步
 
 | # | 步骤 | 关键点 |
 |---|---|---|
-| 1 | 取官方源码 | codeload tar.gz（比 git clone 快）→ 断点续传 + `gzip -t` 校验 → 缓存 `tools/.cache/hermes-src-<tag>.tgz` → 删 `tests/`、`website/`（省 ~70MB） |
-| 2 | 前端预构建 | 上游 gitignore 了 `hermes_cli/web_dist`、`ui-tui/dist`，必须现构建（npm `build --workspace web` / `ui-tui`）；**用仓库外受支持的 npm**，见 [6.1](#61-构建) |
-| 3 | 身份改写 | `tools/apply-identity.sh`：appname / 端口 / 用户 / socket / data-share / 软链 / pkill 限定 |
-| 4 | 铺配置与版本 | 写 `config/bootstrap/hermes-version.env`；`config/prompts/` 的 SOUL / AGENTS / config.yaml / skills 进包 |
-| 5 | 图标 + 打包 | `tools/make-icons.py` 生成全套图标 → `fnpack build` → 出包后追加小写 `icon.png` |
-| 6 | 自检 + 兼容体检 | `tools/verify-fpk.py` **37 项**（红则不发版）；升版本另跑 `check-upstream-compat.sh`（6 节）+ 结构指纹 |
+| 1 | 环境检查 | 源码 tarball 在 `tools/.cache/hermes-src-<tag>.tgz` 并 `gzip -t`；fnpack、`app/webui`、`python-runtime` 齐备 |
+| 2 | 解源码并瘦身 | 去掉 `tests tests-js evals website web ui-tui docker nix docs apps contributors uv.lock pnpm-*`，清 `__pycache__`/`node_modules` |
+| 3 | 写版本戳 | `pyproject.toml` version ← `HERMES_VERSION`；`install-stamp.json`（commit 由 `git ls-remote` 取 tag 指纹，不吃 API 限流） |
+| 4 | 装 uv 与坐标 | `app/bin/uv` 从安装树拷入（不入库）；manifest 版本/描述按坐标改写 |
+| 5 | fnpack 打包 | `fnpack build` 出包，`app.tgz` 的 MD5 由 fnpack 写回 manifest `checksum` |
+| 6 | 结构复核 | 清单落到文件再 `grep -qx`（**禁止 `tar | grep -q`**：grep 提前退出触发 SIGPIPE，配合 pipefail 会误判缺失） |
+| 7 | 装包演练 | `tools/dryrun-install.sh` 用假 `TRIM_*` 跑完整安装，不碰现网 |
 
-### 3.4 缓存策略与「真·从零构建」
+### 3.4 缓存与「从零构建」
 
-**缓存只加速，绝不作为正确性依赖** —— 清空全部缓存、并绕开机器全局 npm 缓存后 `bash tools/build-local.sh --rebuild-src` 实测 **exit 0 / 119 秒**。
-
-| 缓存（全部按 tag 命名，换版本自动失效） | 省掉 |
+| 缓存 | 用途 |
 |---|---|
-| `tools/.cache/hermes-src-<tag>.tgz`（68MB） | 重下源码 |
-| `app/hermes-src/node_modules`（368MB，**不进包**） | `npm install` |
-| `hermes_cli/web_dist`、`ui-tui/dist` | 同 tag 省一次前端构建 |
-| `tools/.cache/fnpack`、`tools/.cache/npm-compat` | 工具重复下载 |
+| `tools/.cache/hermes-src-<tag>.tgz`（94MB） | 免重复下载官方源码 |
+| `dist/` | 产物落点，不入库 |
 
-实测：冷构建 119s / 同 tag 重建 27s / `--rebuild-src` 35s —— 瓶颈全在下载，打包本身仅 15~18s。
+缓存只加速，不作为正确性依赖；删 `tools/.cache` 后重跑 `tools/build-pyshell.sh` 应能完整重建。
 
 ## 4. 验证
 
