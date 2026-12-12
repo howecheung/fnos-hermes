@@ -232,6 +232,56 @@ fi
 
 
 # ---------------------------------------------------------------------------
+# 4.9 bundled messaging plugins (Feishu / Weixin left core in Hermes 1.0)
+# ---------------------------------------------------------------------------
+# Hermes 1.0 moved Feishu/Lark and Weixin out of core into catalog plugins.
+# Left to itself the gateway fetches them from GitHub on first start, which
+# races the other catalog defaults and gives up when a lock is held — and
+# `hermes plugins enable` routes through the PM venv sync, which is unusable on
+# this install (it wants uv.lock resolution against the network). So ship the
+# two trees we actually run and record them in the config the gateway reads.
+BUNDLED="${TRIM_APPDEST}/plugins-bundled"
+if [ -d "${BUNDLED}" ]; then
+    mkdir -p "${DATA_DIR}/plugins"
+    for plug in "${BUNDLED}"/*; do
+        [ -d "${plug}" ] || continue
+        pname=$(basename "${plug}")
+        if [ ! -d "${DATA_DIR}/plugins/${pname}" ]; then
+            cp -a "${plug}" "${DATA_DIR}/plugins/${pname}" \
+                && log_msg "bundled plugin placed: ${pname}"
+        fi
+    done
+    "${VENV}/bin/python3" - "${DATA_DIR}/config.yaml" <<'PYEOF' >> "${LOG_FILE}" 2>&1 || true
+import pathlib, sys
+
+cfg = pathlib.Path(sys.argv[1])
+want = ["feishu", "weixin"]
+entries = "".join("    - {}\n".format(w) for w in want)
+
+if not cfg.exists():
+    cfg.write_text("plugins:\n  enabled:\n" + entries + "  disabled: []\n", encoding="utf-8")
+    print("wrote config.yaml with plugins.enabled:", ",".join(want))
+else:
+    text = cfg.read_text(encoding="utf-8")
+    marker = "plugins:\n  enabled:"
+    if marker not in text or "\n  disabled:" not in text:
+        print("config.yaml has no plugins block; left alone")
+    else:
+        head, _, tail = text.partition(marker)
+        block, _, rest = tail.partition("\n  disabled:")
+        missing = [w for w in want if "\n    - {}\n".format(w) not in block + "\n"]
+        if missing:
+            block = block.rstrip("\n") + "\n" + "".join(
+                "    - {}\n".format(w) for w in missing
+            )
+            cfg.write_text(head + marker + block + "\n  disabled:" + rest, encoding="utf-8")
+            print("plugins.enabled += " + ",".join(missing))
+        else:
+            print("plugins.enabled already lists feishu/weixin")
+PYEOF
+fi
+
+# ---------------------------------------------------------------------------
 # 5. per-home defaults the supervisor relies on
 # ---------------------------------------------------------------------------
 if [ ! -f "${DATA_DIR}/.env" ]; then

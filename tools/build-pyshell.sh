@@ -97,7 +97,7 @@ fi
 chmod 755 "$STAGE/app/bin/"*
 # manifest 版本与描述
 sed -i -E "s/^version += .*/version               = ${PKG_VERSION}/" "$STAGE/manifest"
-sed -i -E "s/v0\.2[0-9]+\.[0-9]+(\+?)（MIT）/v${HERMES_VERSION}（MIT）/g" "$STAGE/manifest"
+sed -i -E "s/v[0-9]+\.[0-9]+\.[0-9]+(\+?)（MIT）/v${HERMES_VERSION}（MIT）/g" "$STAGE/manifest"
 
 say "5/7 fnpack 打包"
 ( cd "$STAGE" && "$FNPACK" build --directory "$STAGE" ) | tail -5

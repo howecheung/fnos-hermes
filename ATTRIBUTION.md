@@ -35,6 +35,7 @@
 | 进程清理 | `pkill -f "hermes.*gateway"` 等**无路径限定** | 按 `$TRIM_APPDEST` / `$DATA_DIR/venv` 限定 | **安全修正**：原写法会误杀同机其他 Hermes 实例，演练时也会误杀现网 |
 | 运行时 | 主机 Python | 包内 **CPython 3.14.7** | 上游 0.22.1+ 核心依赖要求 3.14 |
 | 更新通道 | veenyi/fnos-hermes-agent | howecheung/fnos-hermes Releases | 指向本仓库 |
+| 平台插件 | 无（0.23 内核自带飞书/微信） | `app/plugins-bundled/{feishu,weixin}` 随包 | Hermes 1.0 把平台移出核心；官方插件 MIT，取自 `NousResearch/hermes-official-plugins`（feishu@a2cd37a、weixin@53b5b5b），仅作离线安装源，未改其代码 |
 
 ## 5. 免责
 

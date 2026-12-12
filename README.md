@@ -2,9 +2,9 @@
 
 把 [Nous Research 的 Hermes Agent](https://github.com/NousResearch/hermes-agent) 打包成**飞牛 fnOS 可安装的 `.fpk`**：内核源码随包内置、自带 CPython 运行时、安装时现场建 venv，应用中心一键安装/升级。
 
-当前版本：**`hermes-webui_v0.23.5-4.fpk`**（内核 **v0.23.5**，2026-11-30）。
+当前版本：**`hermes-webui_v1.0.2-1.fpk`**（内核 **v1.0.2**，面板 **0.52.796**，2026-12-12）。
 
-面板为 MIT 许可的 Hermes Web UI（Copyright (c) 2025 Hermes Web UI Contributors）；生命周期脚本、supervisor、反代为本仓库自写。来源与许可详见 [ATTRIBUTION.md](ATTRIBUTION.md)。
+面板为 MIT 许可的 Hermes Web UI（Copyright (c) 2025 Hermes Web UI Contributors）；生命周期脚本、supervisor、反代、渠道/知识库页面为本仓库自写。飞书与微信适配器随包内置（官方 hermes-official-plugins，MIT）。来源与许可详见 [ATTRIBUTION.md](ATTRIBUTION.md)。
 
 ## 目录
 
@@ -40,6 +40,7 @@
 - **进程管理**：`app/tools/supervisor.py`——gateway → webui → proxy 顺序拉起，崩溃退避重启，`/health` 防卡死探针
 - **入口**：包内反代 `app/tools/proxy.py`，对外只开 **8671**
 - **运行时**：随包 CPython 3.14.7（`app/python-runtime/*.tar.gz`），安装时建 venv
+- **渠道**：Hermes 1.0 起飞书/微信改为官方插件；本包把这两棵树放进 `app/plugins-bundled/`，安装时复制到 `data/plugins/` 并写入 `config.yaml` 的 `plugins.enabled`，不依赖首启联网拉取
 
 | 端口 | 用途 | 绑定 |
 |---|---|---|
@@ -69,6 +70,7 @@
 | 0.22.0-x | v0.22.0 | node 外壳，包内预置 node/npm 与 CPython 3.14 |
 | 0.22.5-42 | v0.22.5 | **纯 Python 外壳**（webui + supervisor + 反代 8671） |
 | 0.23.5-4 | v0.23.5 | 同上，内核升级；安装/升级回调重写 |
+| **1.0.2-1** | **v1.0.2** | 内核进 1.0；面板升 0.52.796（重放 CSP/渠道/知识库图层）；飞书/微信转为随包插件 |
 
 > 已废弃：0.23.5-1/-2/-3（升级路径缺陷），Release 页已标注。
 
@@ -96,6 +98,7 @@
 - **升级**：直接安装新版本 fpk，数据保留；跨大版本后建议跑一次 `hermes config migrate`
 - **回滚**：装回上一版 fpk 即可，数据目录不动
 - **注意**：外壳代码随包走，回滚等于回滚外壳（例如 0.23.5-4 → 0.22.5-42 会失去较新的 supervisor 补丁）
+- **1.0.2 → 0.23.5-4 回滚**：`data/plugins/{feishu,weixin}` 会留在数据目录（0.23 内核自带同名平台，会忽略插件目录），不影响启动；`config.yaml` 里多出的 `plugins.enabled` 两条也只是空转
 
 ## 3. 构建
 
@@ -213,7 +216,10 @@ curl -sIL <browser_download_url> | grep -i content-length   # 与本地字节数
 | 端口被孤儿进程占用，反代反复重启 | `ss -tlnp` 找 PID，确认属于本实例再杀；supervisor 会自行重启子进程 |
 | 缺 `aiohttp` 时 api_server 静默不启用 | `gateway.log` 出现 `API Server: aiohttp not installed`；面板依赖必须在装包期装齐 |
 | 插件导入旧模块路径 | 0.23 起 `agent.message_content` 迁到 `session_rules.turns`，插件需兼容两条路径 |
-| 重装旧包覆盖新补丁 | 外壳代码随包走；回滚前先确认新版外壳是否已在用 |
+| 重装旧包覆盖新补丁 | 外壳代码随包走；回滚前先确认新版外壳已在用 |
+| 面板换新后白屏（应用中心 iframe） | 上游把 `frame-ancestors` 写死 `'none'`；本仓库在 `api/helpers.py` 恢复 `HERMES_WEBUI_CSP_FRAME_ANCESTORS`，升级面板时别丢 |
+| `hermes plugins enable/disable` 卡住或报缺 `uv.lock` | 该命令走 PM 的 venv 同步（要 uv.lock + 联网解析），本形态用不了；插件启用改成装包期直接写 `config.yaml` 的 `plugins.enabled` |
+| 1.0 首启从 GitHub 现拉平台插件、互相抢锁 | 飞书/微信随包（`app/plugins-bundled/`），装包期落盘 + 启用，不再依赖首启网络 |
 
 ### 6.4 发布
 
