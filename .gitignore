@@ -49,3 +49,7 @@ webdav-credentials
 app/bin/uv
 app/hermes-src/node_modules
 **/__pycache__/
+
+# Python 字节码（面板/工具直接入包，别把本地缓存打进去）
+__pycache__/
+*.pyc

@@ -44,6 +44,8 @@ STAGE="$WORK/stage"
 mkdir -p "$STAGE/app"
 cp -a "$REPO_DIR/." "$STAGE/"
 rm -rf "$STAGE/.git" "$STAGE/dist" "$STAGE/tools/.cache"
+# 面板/工具目录直接入包：先清掉本地跑过 compileall 留下的 __pycache__ 与 .pyc
+find "$STAGE/app" \( -name '__pycache__' -o -name '*.pyc' \) -prune -exec rm -rf {} + 2>/dev/null || true
 rm -rf "$STAGE/app/hermes-src"
 mkdir -p "$STAGE/app/hermes-src"
 tar -xzf "$SRC_CACHE" -C "$STAGE/app/hermes-src" --strip-components=1

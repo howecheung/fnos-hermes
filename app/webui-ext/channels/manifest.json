@@ -3,8 +3,8 @@
     {
       "id": "hermes-channels",
       "name": "消息渠道与知识库",
-      "scripts": ["channels.js?v=29"],
-      "stylesheets": ["channels.css?v=29"]
+      "scripts": ["channels.js?v=30"],
+      "stylesheets": ["channels.css?v=30"]
     }
   ]
 }

@@ -126,6 +126,28 @@ CHANNELS = [
 NAMES = tuple(ch["id"] for ch in CHANNELS)
 PREFIX = {ch["id"]: ch["prefix"] for ch in CHANNELS}
 FIELDS = {ch["id"]: [f[0] for f in ch["fields"]] for ch in CHANNELS}
+
+# Hermes 1.0 moved these platforms out of core into catalog plugins. This build
+# ships feishu/weixin under app/plugins-bundled; the rest still need
+# `hermes plugins install <name>` (GitHub reachable) before they can run, and
+# `hermes plugins enable` is not usable here (it routes through the PM venv
+# sync). Surface that instead of pretending the channel can be switched on.
+LEFT_CORE_PLUGINS = ("feishu", "weixin", "dingtalk", "qqbot", "wecom")
+
+
+def _plugin_present(name: str) -> bool:
+    if name not in LEFT_CORE_PLUGINS:
+        return True
+    return (_home() / "plugins" / name).is_dir()
+
+
+def _require_available(name: str) -> None:
+    if _plugin_present(name):
+        return
+    raise ValueError(
+        "渠道 {} 自 Hermes 1.0 起是插件，本包只内置飞书/微信；"
+        "要启用请先装插件：hermes plugins install {}（需可访问 GitHub）".format(name, name)
+    )
 SECRET_HINTS = ("SECRET", "TOKEN", "KEY", "PASSWORD")
 
 _GATEWAY_CACHE = {"at": 0.0, "data": None}
@@ -332,6 +354,7 @@ def snapshot() -> dict:
         enabled = bool(block.get("enabled")) if isinstance(block, dict) else False
         out[name] = {
             "enabled": enabled,
+            "available": _plugin_present(name),
             "bound": enabled and not missing,
             "configured": not missing,
             "missing": missing,
@@ -373,6 +396,7 @@ def save(payload):
     name = str(payload.get("name", "")).strip()
     if name not in NAMES:
         raise ValueError("unknown channel")
+    _require_available(name)
     env, order = _read_env(_env_path())
     for key, value in (payload.get("env") or {}).items():
         key = str(key).strip()
@@ -484,6 +508,8 @@ def _set_enabled(names, enabled: bool) -> list:
     platforms = cfg.setdefault("platforms", {})
     changed = []
     for name in names:
+        if enabled and not _plugin_present(name):
+            continue  # plugin missing: never switch on a channel that cannot run
         block = platforms.setdefault(name, {})
         block["enabled"] = bool(enabled)
         changed.append(name)

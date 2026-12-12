@@ -41,6 +41,7 @@
 - **入口**：包内反代 `app/tools/proxy.py`，对外只开 **8671**
 - **运行时**：随包 CPython 3.14.7（`app/python-runtime/*.tar.gz`），安装时建 venv
 - **渠道**：Hermes 1.0 起飞书/微信改为官方插件；本包把这两棵树放进 `app/plugins-bundled/`，安装时复制到 `data/plugins/` 并写入 `config.yaml` 的 `plugins.enabled`，不依赖首启联网拉取
+- **未内置的渠道**：钉钉 / QQ / 企业微信 同样是插件，本包不带；面板渠道页会显示「未内置」并拒绝开启（提示 `hermes plugins install <名字>`），不会假装能切
 
 | 端口 | 用途 | 绑定 |
 |---|---|---|
@@ -220,6 +221,8 @@ curl -sIL <browser_download_url> | grep -i content-length   # 与本地字节数
 | 面板换新后白屏（应用中心 iframe） | 上游把 `frame-ancestors` 写死 `'none'`；本仓库在 `api/helpers.py` 恢复 `HERMES_WEBUI_CSP_FRAME_ANCESTORS`，升级面板时别丢 |
 | `hermes plugins enable/disable` 卡住或报缺 `uv.lock` | 该命令走 PM 的 venv 同步（要 uv.lock + 联网解析），本形态用不了；插件启用改成装包期直接写 `config.yaml` 的 `plugins.enabled` |
 | 1.0 首启从 GitHub 现拉平台插件、互相抢锁 | 飞书/微信随包（`app/plugins-bundled/`），装包期落盘 + 启用，不再依赖首启网络 |
+| 面板「关于/更新」页点了没反应或报 git 错 | 包内 `app/webui` 不是 git 仓库，面板自带的在线更新在本形态不可用；升级只走本仓库 fpk |
+| 从 1.0.2 回滚到 0.23.5-4，`data/plugins/{feishu,weixin}` 还在 | 实测无害：0.23.5 会用这份插件接平台（版本 2.0.x 要求内核 ≥0.23.4），不冲突；想彻底回退再删这两个目录 |
 
 ### 6.4 发布
 

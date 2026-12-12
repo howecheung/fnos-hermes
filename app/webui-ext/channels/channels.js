@@ -453,6 +453,10 @@
     card.appendChild(top);
 
     if (st.detail) card.appendChild(el('p', 'ch-alert', st.detail));
+    if (info.available === false) {
+      card.appendChild(el('p', 'ch-alert',
+        '本包未内置该渠道插件（Hermes 1.0 起，飞书/微信之外需单独安装），开关会失败。'));
+    }
 
     var recent = info.recent || {};
     if (recent.sessions) {
