@@ -10,6 +10,7 @@
 
 ## 2. Web 面板（hermes-webui）
 
+- 上游：https://github.com/nesquena/hermes-webui
 - 来源：Hermes Web UI Contributors
 - 版权：Copyright (c) 2025 Hermes Web UI Contributors，许可 **MIT**（见 `app/webui/LICENSE`）
 - 形态：独立 Python HTTP 服务，聊天经网关 API（`HERMES_WEBUI_CHAT_BACKEND=gateway`），不依赖官方 Dashboard 前端

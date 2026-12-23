@@ -2,12 +2,24 @@
 
 把 [Nous Research 的 Hermes Agent](https://github.com/NousResearch/hermes-agent) 打包成**飞牛 fnOS 可安装的 `.fpk`**：内核源码随包内置、自带 CPython 运行时、安装时现场建 venv，应用中心一键安装/升级。
 
-当前版本：**`hermes-webui_v1.0.2-1.fpk`**（内核 **v1.0.2**，面板 **0.52.796**，2026-12-12）。
+当前版本：**`hermes-webui_v1.0.2-2.fpk`**（内核 **v1.0.2**，面板 **0.52.796**，2026-12-13）。
 
-面板为 MIT 许可的 Hermes Web UI（Copyright (c) 2025 Hermes Web UI Contributors）；生命周期脚本、supervisor、反代、渠道/知识库页面为本仓库自写。飞书与微信适配器随包内置（官方 hermes-official-plugins，MIT）。来源与许可详见 [ATTRIBUTION.md](ATTRIBUTION.md)。
+## 上游来源
+
+构建本包用到四个上游仓库：
+
+| 组成 | 上游仓库 | 许可 | 本包怎么用 |
+|---|---|---|---|
+| 内核（Hermes Agent） | [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) | MIT | 按 `config/bootstrap/hermes-version.env` 指定 tag 下载源码，随 `.fpk` 内置 |
+| 面板 / UI（hermes-webui） | [nesquena/hermes-webui](https://github.com/nesquena/hermes-webui) | MIT | 随版本更新放进 `app/webui`，只做 fnOS 适配 |
+| 官方平台插件（飞书 / 微信） | [NousResearch/hermes-official-plugins](https://github.com/NousResearch/hermes-official-plugins) | MIT | 放在 `app/plugins-bundled/`，安装时复制到数据目录 |
+| 打包骨架（fnOS 生命周期） | [veenyi/fnos-hermes-agent](https://github.com/veenyi/fnos-hermes-agent)（前身 [iranee/fnos-hermes-agent](https://github.com/iranee/fnos-hermes-agent)） | GPL-3.0 | 复用 `manifest`、`cmd/*`、`config/*`、`wizard/` 骨架 |
+
+生命周期脚本、supervisor、反代、渠道/知识库页面为本仓库自写。来源与许可详见 [ATTRIBUTION.md](ATTRIBUTION.md)。
 
 ## 目录
 
+- [上游来源](#上游来源)
 - [1. 这是什么](#1-这是什么)
   - [1.1 与其它 Hermes 包的关系](#11-与其它-hermes-包的关系)
   - [1.2 版本轨迹](#12-版本轨迹)
@@ -71,7 +83,8 @@
 | 0.22.0-x | v0.22.0 | node 外壳，包内预置 node/npm 与 CPython 3.14 |
 | 0.22.5-42 | v0.22.5 | **纯 Python 外壳**（webui + supervisor + 反代 8671） |
 | 0.23.5-4 | v0.23.5 | 同上，内核升级；安装/升级回调重写 |
-| **1.0.2-1** | **v1.0.2** | 内核进 1.0；面板升 0.52.796（重放 CSP/渠道/知识库图层）；飞书/微信转为随包插件 |
+| 1.0.2-1 | v1.0.2 | 内核进 1.0；面板升 0.52.796（重放 CSP/渠道/知识库图层）；飞书/微信转为随包插件 |
+| **1.0.2-2** | **v1.0.2** | 审计修复：配置写入健壮性、渠道可用性、打包洁净；补升级说明（1.0.2-1 未发 Release） |
 
 > 已废弃：0.23.5-1/-2/-3（升级路径缺陷），Release 页已标注。
 
@@ -256,6 +269,6 @@ manifest            包元数据（appname / version / 图标 / checksum）
 ## 8. 致谢与许可
 
 - 内置内核：[NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent)（**MIT**，版权归 Nous Research）
-- 面板：Hermes Web UI Contributors（**MIT**）
+- 面板 / UI：[nesquena/hermes-webui](https://github.com/nesquena/hermes-webui)，Hermes Web UI Contributors（**MIT**）
 - 打包骨架：[veenyi/fnos-hermes-agent](https://github.com/veenyi/fnos-hermes-agent)（→ [iranee/fnos-hermes-agent](https://github.com/iranee/fnos-hermes-agent)），见 [ATTRIBUTION.md](ATTRIBUTION.md)
 - 打包代码：**GPL-3.0**，见 [LICENSE](LICENSE)
