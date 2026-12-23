@@ -38,6 +38,12 @@
 | 更新通道 | veenyi/fnos-hermes-agent | howecheung/fnos-hermes Releases | 指向本仓库 |
 | 平台插件 | 无（0.23 内核自带飞书/微信） | `app/plugins-bundled/{feishu,weixin}` 随包 | Hermes 1.0 把平台移出核心；官方插件 MIT，取自 `NousResearch/hermes-official-plugins`（feishu@a2cd37a、weixin@53b5b5b），仅作离线安装源，未改其代码 |
 
-## 5. 免责
+## 5. 渠道页视觉与交互参考（dsh-im）
+
+- 上游：https://github.com/xmanrui/dsh-im （许可 **MIT**）
+- 复用范围：仅 `app/webui-ext/channels/{channels.js,channels.css}` 的**视觉与交互样式**——渠道 logo 的 30×30 圆角方块与底色、白名单 chips 编辑器（Enter 添加 / × 移除）、渠道详情的接入/访问设置 Tab 分页
+- 未复用其代码逻辑；dsh-im 本身是 DeepSeek Harness 的 IM 插件，非面板本体
+
+## 6. 免责
 
 本仓库为社区第三方打包，与 Nous Research 官方、飞牛官方均无隶属关系。使用风险自负。若打包骨架原作者（iranee / veenyi）对本仓库的复用方式有异议，请提 issue，我们会配合调整或移除相关内容。
