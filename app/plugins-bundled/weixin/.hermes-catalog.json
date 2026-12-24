@@ -1,7 +1,7 @@
 {
   "catalog_name": "weixin",
   "repo": "https://github.com/NousResearch/hermes-official-plugins",
-  "sha": "53b5b5b543e65c27c110bb985a7b36117d85274e",
+  "sha": "29d4315d151fed9cd4c8c4e196f3dc5007ad4167",
   "tier": "official",
-  "installed_at": "2026-12-12T15:26:30Z"
+  "installed_at": "2026-12-24T04:40:44Z"
 }

@@ -246,13 +246,17 @@ if [ -d "${BUNDLED}" ]; then
     for plug in "${BUNDLED}"/*; do
         [ -d "${plug}" ] || continue
         pname=$(basename "${plug}")
-        # 已有完整树就跳过；半截目录（上次装包中断）先清掉再放，否则插件永远起不来
-        if [ -f "${DATA_DIR}/plugins/${pname}/plugin.yaml" ] && [ -f "${DATA_DIR}/plugins/${pname}/__init__.py" ]; then
+        newver=$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' "${plug}/pyproject.toml" 2>/dev/null | head -1)
+        oldver=$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' "${DATA_DIR}/plugins/${pname}/pyproject.toml" 2>/dev/null | head -1)
+        # 已有完整树且版本相同就跳过；半截目录（上次装包中断）或旧版本先清掉再放，
+        # 否则升级后一直跑旧插件（2026-12-24：2.0.1 -> 2.1.3 靠这段才换得掉）
+        if [ -f "${DATA_DIR}/plugins/${pname}/plugin.yaml" ] && [ -f "${DATA_DIR}/plugins/${pname}/__init__.py" ] \
+           && [ -n "${newver}" ] && [ "${newver}" = "${oldver}" ]; then
             continue
         fi
         rm -rf "${DATA_DIR}/plugins/${pname}"
         cp -a "${plug}" "${DATA_DIR}/plugins/${pname}" \
-            && log_msg "bundled plugin placed: ${pname}"
+            && log_msg "bundled plugin placed: ${pname} ${oldver:-none} -> ${newver:-unknown}"
     done
     "${VENV}/bin/python3" "${TRIM_APPDEST}/tools/fnos_enable_plugins.py" \
         "${DATA_DIR}/config.yaml" feishu weixin >> "${LOG_FILE}" 2>&1 \
