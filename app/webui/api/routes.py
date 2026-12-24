@@ -17376,13 +17376,16 @@ def _webui_plugin_payload() -> list[dict]:
 def _handle_plugins(handler, parsed) -> bool:
     try:
         hermes_plugins = _plugin_visibility_payload()
+        # fnOS build: expose enabled/disabled config state + toggle capability
+        from api.plugins_api import decorate_visibility_payload
+        decorate_visibility_payload(hermes_plugins)
         webui = _webui_plugin_payload()
         all_plugins = hermes_plugins["plugins"] + webui
         return j(handler, {
             "plugins": all_plugins,
             "empty": not bool(all_plugins),
             "supported_hooks": hermes_plugins["supported_hooks"],
-            "read_only": True,
+            "read_only": hermes_plugins.get("read_only", True),
         })
     except Exception as exc:
         logger.warning("Failed to build plugin visibility payload: %s", exc)
@@ -20172,6 +20175,9 @@ def handle_post(handler, parsed) -> bool:
     if parsed.path == "/api/knowledge":
         from api.knowledge_api import handle_knowledge_post
         return handle_knowledge_post(handler, parsed)
+    if parsed.path == "/api/plugins/toggle":
+        from api.plugins_api import handle_plugins_toggle_post
+        return handle_plugins_toggle_post(handler, parsed)
     diag = RequestDiagnostics.maybe_start("POST", parsed.path, logger=logger, print_fn=getattr(handler, '_safe_webui_print', None))
     if parsed.path == "/api/csp-report":
         if diag:

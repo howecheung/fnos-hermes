@@ -12131,6 +12131,28 @@ async function handlePluginEnableToggle(pluginKey, checked){
   }
 }
 
+// fnOS build: Hermes plugin enable/disable (writes config.yaml + restart request)
+async function handleHermesPluginToggle(pluginKey, checked, inputEl){
+  if(inputEl) inputEl.disabled=true;
+  try{
+    const res=await api('/api/plugins/toggle',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({name:pluginKey, enabled:!!checked}),
+    });
+    if(res&&res.ok===false){
+      showToast((res&&res.error)||t('settings_save_failed'),null,'error');
+    }else{
+      showToast(t(checked?'plugins_enabled':'plugins_disabled')+' · '+t('plugins_toggle_restart'));
+    }
+  }catch(e){
+    showToast(t('settings_save_failed')+(e&&e.message?e.message:''),null,'error');
+  }finally{
+    if(inputEl) inputEl.disabled=false;
+    setTimeout(loadPluginsPanel, 250);
+  }
+}
+
 function _pluginActivationState(plugin){
   const activation=(plugin&&typeof plugin.activation==='string')
     ? plugin.activation
@@ -12214,7 +12236,18 @@ const enabled=plugin&&plugin.enabled!==false;
   const openBtn=enabled&&tab&&tab.path
     ? `<a href="${esc(tab.path)}" class="plugin-open-btn">${esc(tab.label||plugin.name||'Open')} \u2197</a>`
     : '';
-  const toggleHtml=enabled&&isDashboardPlugin
+  // fnOS build: Hermes plugins (not just dashboard plugins) get a config switch
+  const _hermesToggle=!!(plugin&&plugin.toggleable);
+  const _hermesOn=plugin&&plugin.config_disabled?false:!!(plugin&&plugin.config_enabled);
+  const toggleHtml=_hermesToggle
+    ? `<div class="plugin-card-footer-row">
+         <span class="plugin-toggle-label">${t('plugins_enable_toggle')||'Enable'}</span>
+         <label class="plugin-toggle-switch">
+           <input type="checkbox" class="plugin-enable-toggle hermes-plugin-toggle"${_hermesOn?' checked':''}>
+           <span class="plugin-toggle-slider"></span>
+         </label>
+       </div>`
+    : enabled&&isDashboardPlugin
     ? `<div class="plugin-card-footer-row">
          <span class="plugin-toggle-label">${t('plugins_enable_toggle')||'Enabled'}</span>
          <label class="plugin-toggle-switch">
@@ -12271,7 +12304,13 @@ const enabled=plugin&&plugin.enabled!==false;
       _openEl.addEventListener('click', function(ev){ switchPluginPage(ev, _p, _l); });
     }
   }
-  if(isDashboardPlugin){
+  if(_hermesToggle){
+    const _tog=card.querySelector('.hermes-plugin-toggle');
+    if(_tog){
+      const _k=plugin.key;
+      _tog.addEventListener('change', function(){ handleHermesPluginToggle(_k, this.checked, this); });
+    }
+  }else if(isDashboardPlugin){
     const _tog=card.querySelector('.plugin-enable-toggle');
     if(_tog){
       const _k=plugin.key;
