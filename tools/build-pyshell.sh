@@ -57,6 +57,18 @@ rm -rf "$SRC/tests" "$SRC/tests-js" "$SRC/evals" "$SRC/website" "$SRC/web" "$SRC
 find "$SRC" \( -name '__pycache__' -o -name '*.pyc' -o -name 'node_modules' -o -name '.git*' \) \
      -prune -exec rm -rf {} + 2>/dev/null || true
 echo "源码体积: $(du -sh "$SRC" | cut -f1)"
+# 官方 Webapp 前端（构建缓存 tools/.cache/webapp-dist-<tag>.tar.gz → app/webapp-dist）
+# 放 app/ 层而不是 hermes-src：重装/升级覆盖源码后仍保留；supervisor 用
+# HERMES_WEBAPP_DIST 指给网关（Hermes 1.1.0 官方支持的环境变量）。
+WEBAPP_CACHE="${WEBAPP_DIST_CACHE:-$REPO_DIR/tools/.cache/webapp-dist-$HERMES_TAG.tar.gz}"
+if [ ! -f "$WEBAPP_CACHE" ]; then
+  echo "缺 Webapp 前端缓存 $WEBAPP_CACHE（先按 apps/desktop/scripts/build-webapp.mjs 构建并打包）"; exit 1
+fi
+gzip -t "$WEBAPP_CACHE" || { echo "Webapp 前端缓存损坏：$WEBAPP_CACHE"; exit 1; }
+mkdir -p "$STAGE/app/webapp-dist"
+tar -xzf "$WEBAPP_CACHE" -C "$STAGE/app/webapp-dist"
+[ -f "$STAGE/app/webapp-dist/index.html" ] || { echo "Webapp 前端缺少 index.html"; exit 1; }
+echo "Webapp 前端: $(du -sh "$STAGE/app/webapp-dist" | cut -f1)"
 
 say "3/7 写版本与 install-stamp"
 "${PYTHON:-/vol1/@apphome/hermes-webui/data/venv/bin/python3}" - "$SRC" "$HERMES_VERSION" "$HERMES_TAG" <<'PYEOF'

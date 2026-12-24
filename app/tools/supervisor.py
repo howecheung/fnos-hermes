@@ -84,6 +84,10 @@ def specs():
     gateway_env["API_SERVER_PORT"] = GATEWAY_PORT
     if api_key:
         gateway_env["API_SERVER_KEY"] = api_key
+    # 官方 Webapp 前端随包放在 app/webapp-dist；用 HERMES_WEBAPP_DIST 指向它，
+    # 这样升级重装 hermes-src 也不会再丢掉前端（1.1.0 官方支持该环境变量）。
+    if (APP / "webapp-dist").is_dir():
+        gateway_env["HERMES_WEBAPP_DIST"] = str(APP / "webapp-dist")
 
     webui_env = dict(env)
     webui_env.update(

@@ -1,6 +1,6 @@
-# 1.1.0-1 升级说明（内核 v1.0.2 → v1.1.0）
+# 1.1.0-2 升级说明（内核 v1.0.2 → v1.1.0）
 
-- 包版本：`1.1.0-1`
+- 包版本：`1.1.0-2`
 - 内核：`v1.1.0`（tag `v1.1.0`，commit `064c0c9d`）
 - 面板：`0.52.796 → 0.52.797`（仅 `static/messages.js` 长回合工具行修复）
 - 随包官方插件：`feishu 2.0.1 → 2.1.3`（catalog sha `7828002`）、`weixin 2.0.2 → 2.0.3`（catalog sha `29d4315`）
@@ -35,11 +35,11 @@
 - 配置迁移：真实 config 拷贝在沙箱跑 `migrate_config(interactive=False)`，`_config_version 57 → 61`，顶层键零丢失，model/memory/plugins/platforms/display 原值不变。
 - 插件加载：沙箱 1.1.0 内核 `PluginManager.discover_and_load()` 加载 `openviking` / `feishu 2.1.3` / `weixin 2.0.3` / `web-deepseek`，无失败记录。
 - 面板冒烟（0.52.797）：`/` 302、`/api/auth/login` 200、`/api/sessions` 200、`/api/channels` 200、`/api/knowledge` 200，CSP 带 `frame-ancestors 'self' http://127.0.0.1:5666`。
-- 包内容：manifest `1.1.0-1` / `hermes-src/pyproject.toml` `1.1.0` / install-stamp `1.1.0 @ 064c0c9d` / 面板 `0.52.797` / 插件 `2.1.3`+`2.0.3`；`hermes-src/tests` 为 0；全包密钥扫描 0 命中；93MB。
+- 包内容：manifest `1.1.0-2` / `hermes-src/pyproject.toml` `1.1.0` / install-stamp `1.1.0 @ 064c0c9d` / 面板 `0.52.797` / 插件 `2.1.3`+`2.0.3`；`hermes-src/tests` 为 0；全包密钥扫描 0 命中；111MB（含 `app/webapp-dist` 35MB，637 个文件）；SHA256 `16ae874e…9470f6`。
 
 ## 已知限制 / 升级后建议
 
-- 官方 Webapp 前端（`apps/desktop/dist-webapp`）不在包内，升级覆盖 `hermes-src` 后会缺失；已开启 9120 的机器升级后需补回（或重编 1.1.0 前端）。
+- 官方 Webapp 前端已随包（1.1.0 源码现编，35MB）放在 `app/webapp-dist`，supervisor 通过 `HERMES_WEBAPP_DIST` 指给网关：升级覆盖 `hermes-src` 不会再丢前端；`webapp.enabled` 沿用用户配置（当前现网为关，需要时打开即可）。
 - `hermes plugins enable/disable` 在本形态不可用（需 `uv.lock`），插件集仍走 `config.yaml` 与随包树。
 - 推荐升级后设置（避免新增联网/计费行为）：
   - `security.allow_lazy_installs false`
