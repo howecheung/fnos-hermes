@@ -159,11 +159,14 @@ bash tools/dryrun-upgrade.sh dist/<fpk>    # 升级演练（模拟已有旧 venv
 
 | 缓存 | 用途 |
 |---|---|
-| `tools/.cache/hermes-src-<tag>.tgz`（约 94MB） | 免重复下载官方源码 |
+| `tools/.cache/hermes-src-<tag>.tgz`（约 120MB） | 免重复下载官方源码 |
+| `tools/.cache/webapp-dist-<tag>.tar.gz`（约 18MB） | 官方 Webapp 前端，构建时解到 `app/webapp-dist`（**必需**，缺则构建退出） |
 | `app/bin/uv`（49MB，不入库） | 首次构建从已装实例拷入 |
 | 系统 `fnpack` 或 `tools/.cache/fnpack` | 打包工具 |
 
-缓存只加速，不作为正确性依赖：清空 `tools/.cache` 后重跑 `tools/build-pyshell.sh` 应能完整重建。
+Webapp 前端缓存生成方式：解官方源码到临时目录，用包内 Node/pnpm 跑
+`node apps/desktop/scripts/build-webapp.mjs`，再 `tar -czf tools/.cache/webapp-dist-<tag>.tar.gz -C apps/desktop/dist-webapp .`。
+其余缓存只加速；清空后需按上法重做 Webapp 缓存，`tools/build-pyshell.sh` 才能完整重建。
 
 ## 4. 验证
 
