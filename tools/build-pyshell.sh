@@ -70,8 +70,7 @@ tar -xzf "$WEBAPP_CACHE" -C "$STAGE/app/webapp-dist"
 [ -f "$STAGE/app/webapp-dist/index.html" ] || { echo "Webapp 前端缺少 index.html"; exit 1; }
 echo "Webapp 前端: $(du -sh "$STAGE/app/webapp-dist" | cut -f1)"
 
-say "3/7 写版本与 install-stamp 与本地补丁"
-"${PYTHON:-/vol1/@apphome/hermes-webui/data/venv/bin/python3}" "$REPO_DIR/tools/fnos_patch_plugin_toggle.py" "$SRC"
+say "3/7 写版本与 install-stamp"
 "${PYTHON:-/vol1/@apphome/hermes-webui/data/venv/bin/python3}" - "$SRC" "$HERMES_VERSION" "$HERMES_TAG" <<'PYEOF'
 import json, re, sys, pathlib, datetime, subprocess
 src, ver, tag = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
